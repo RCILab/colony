@@ -1,603 +1,374 @@
-<!DOCTYPE html>
-<html lang="en" data-template-name="RCI_paper_page_template" data-template-version="1.0.0">
+<!doctype html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-
-  <!-- =========================================================
-       RCI Template Runtime Config
-       - Central manager and render.js should use this block
-       - Content is loaded from static/data/content.json and lab.json
-       ========================================================= -->
-  <script>
-    window.RCI_TEMPLATE_CONFIG = {
-      templateName: "RCI_paper_page_template",
-      templateVersion: "1.0.0",
-      contentPath: "static/data/content.json",
-      labPath: "static/data/lab.json"
-    };
-  </script>
-
-  <!-- =========================================================
-       Runtime Metadata Block
-       - Managed by static/js/render.js
-       - Keep these tags grouped for easier maintenance
-       - Dynamic repeated tags (citation_author, article:tag, etc.)
-         should be injected by render.js
-       ========================================================= -->
-
-  <!-- Primary Meta Tags -->
-  <!-- TODO: Replace with your paper title and author names -->
-  <title id="meta-title">Academic Project Page | RCILab</title>
-  <meta id="meta-name-title" name="title" content="PAPER_TITLE - AUTHOR_NAMES">
-  <!-- TODO: Write a compelling 150-160 character description of your research -->
-  <meta id="meta-description" name="description" content="BRIEF_DESCRIPTION_OF_YOUR_RESEARCH_CONTRIBUTION_AND_FINDINGS">
-  <!-- TODO: Add 5-10 relevant keywords for your research area -->
-  <meta id="meta-keywords" name="keywords" content="KEYWORD1, KEYWORD2, KEYWORD3, machine learning, computer vision, AI">
-  <!-- TODO: List all authors -->
-  <meta id="meta-author" name="author" content="FIRST_AUTHOR_NAME, SECOND_AUTHOR_NAME">
-  <meta name="robots" content="index, follow">
-  <meta name="language" content="English">
-  <meta name="rci-template-version" content="1.0.0">
-  <meta name="rci-template-managed" content="true">
-
-  <!-- Open Graph / Facebook -->
-  <!-- TODO: Replace with your institution or lab name -->
-  <meta id="meta-og-site-name" property="og:site_name" content="INSTITUTION_OR_LAB_NAME">
-  <meta property="og:type" content="article">
-  <!-- TODO: Same as paper title above -->
-  <meta id="meta-og-title" property="og:title" content="PAPER_TITLE">
-  <!-- TODO: Same as description above -->
-  <meta id="meta-og-description" property="og:description" content="BRIEF_DESCRIPTION_OF_YOUR_RESEARCH_CONTRIBUTION_AND_FINDINGS">
-  <!-- TODO: Replace with your actual website URL -->
-  <meta id="meta-og-url" property="og:url" content="">
-  <!-- TODO: Create a 1200x630px preview image and update path -->
-  <meta id="meta-og-image" property="og:image" content="">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta id="meta-og-image-alt" property="og:image:alt" content="PAPER_TITLE - Research Preview">
-  <meta id="meta-article-published-time" property="article:published_time" content="2024-01-01T00:00:00.000Z">
-  <meta id="meta-article-section" property="article:section" content="Research">
-
-  <!-- Twitter -->
-  <meta name="twitter:card" content="summary_large_image">
-  <!-- TODO: Replace with your lab/institution Twitter handle -->
-  <meta id="meta-twitter-site" name="twitter:site" content="@YOUR_TWITTER_HANDLE">
-  <!-- TODO: Replace with first author's Twitter handle -->
-  <meta id="meta-twitter-creator" name="twitter:creator" content="@AUTHOR_TWITTER_HANDLE">
-  <!-- TODO: Same as paper title above -->
-  <meta id="meta-twitter-title" name="twitter:title" content="PAPER_TITLE">
-  <!-- TODO: Same as description above -->
-  <meta id="meta-twitter-description" name="twitter:description" content="BRIEF_DESCRIPTION_OF_YOUR_RESEARCH_CONTRIBUTION_AND_FINDINGS">
-  <!-- TODO: Same as social preview image above -->
-  <meta id="meta-twitter-image" name="twitter:image" content="">
-  <meta id="meta-twitter-image-alt" name="twitter:image:alt" content="PAPER_TITLE - Research Preview">
-
-  <!-- Academic/Research Specific -->
-  <meta id="meta-citation-title" name="citation_title" content="PAPER_TITLE">
-  <meta id="meta-citation-publication-date" name="citation_publication_date" content="2024">
-  <meta id="meta-citation-conference-title" name="citation_conference_title" content="CONFERENCE_NAME">
-  <meta id="meta-citation-pdf-url" name="citation_pdf_url" content="">
-  <!-- TODO: citation_author tags will be injected dynamically by render.js -->
-
-  <!-- Additional SEO -->
-  <meta name="theme-color" content="#2563eb">
-  <meta name="msapplication-TileColor" content="#2563eb">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-
-  <!-- Preconnect for performance -->
+  <title>COLONY: Fleet Learning of Per-Edge Blockage Durations</title>
+  <meta name="description" content="COLONY: fleet learning of per-edge blockage durations for wait-or-detour decisions in multi-robot delivery.">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%231565c0'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="preconnect" href="https://ajax.googleapis.com">
-  <link rel="preconnect" href="https://documentcloud.adobe.com">
-  <link rel="preconnect" href="https://cdn.jsdelivr.net">
-
-  <!-- Favicon and App Icons -->
-  <link rel="icon" type="image/x-icon" href="static/images/icon/RCI_LAB_LOGO.ico">
-  <link rel="apple-touch-icon" href="static/images/icon/RCI_LAB_LOGO.ico">
-
-  <!-- Critical CSS - Load synchronously -->
-  <link rel="stylesheet" href="static/css/bulma.min.css">
-  <link rel="stylesheet" href="static/css/index.css">
-
-  <!-- Non-critical CSS - Load asynchronously -->
-  <link rel="preload" href="static/css/bulma-carousel.min.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
-  <link rel="preload" href="static/css/bulma-slider.min.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
-  <link rel="preload" href="static/css/fontawesome.all.min.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
-  <link rel="preload" href="https://cdn.jsdelivr.net/gh/jpswalsh/academicons@1/css/academicons.min.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
-
-  <!-- Fallback for browsers that don't support preload -->
-  <noscript>
-    <link rel="stylesheet" href="static/css/bulma-carousel.min.css">
-    <link rel="stylesheet" href="static/css/bulma-slider.min.css">
-    <link rel="stylesheet" href="static/css/fontawesome.all.min.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jpswalsh/academicons@1/css/academicons.min.css">
-  </noscript>
-
-  <!-- Fonts - Optimized loading -->
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-
-  <!-- Defer non-critical JavaScript -->
-  <script defer src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
-  <script defer src="https://documentcloud.adobe.com/view-sdk/main.js"></script>
-  <script defer src="static/js/fontawesome.all.min.js"></script>
-  <script defer src="static/js/bulma-carousel.min.js"></script>
-  <script defer src="static/js/bulma-slider.min.js"></script>
-
-  <!-- Existing template behavior -->
-  <script defer src="static/js/index.js"></script>
-
-  <!-- New runtime/data layer -->
-  <script defer src="static/js/content-schema.js"></script>
-  <script defer src="static/js/render.js"></script>
-
-  <!-- Structured Data for Academic Papers -->
-  <!-- TODO: Managed by render.js -->
-  <script id="structured-data-scholar" type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "ScholarlyArticle",
-    "headline": "PAPER_TITLE",
-    "description": "BRIEF_DESCRIPTION_OF_YOUR_RESEARCH_CONTRIBUTION_AND_FINDINGS",
-    "author": [],
-    "datePublished": "2024-01-01",
-    "publisher": {
-      "@type": "Organization",
-      "name": "CONFERENCE_OR_JOURNAL_NAME"
-    },
-    "url": "",
-    "image": "",
-    "keywords": [],
-    "abstract": "FULL_ABSTRACT_TEXT_HERE",
-    "citation": "BIBTEX_CITATION_HERE",
-    "isAccessibleForFree": true,
-    "license": "https://creativecommons.org/licenses/by-sa/4.0/",
-    "mainEntity": {
-      "@type": "WebPage",
-      "@id": ""
-    },
-    "about": []
-  }
-  </script>
-
-  <!-- Website/Organization Structured Data -->
-  <!-- TODO: Managed by render.js -->
-  <script id="structured-data-org" type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    "name": "INSTITUTION_OR_LAB_NAME",
-    "url": "",
-    "logo": "",
-    "sameAs": []
-  }
+  <link rel="stylesheet" href="assets/css/style.css">
+  <script type="importmap">
+  { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
   </script>
 </head>
-<body data-template-version="1.0.0">
+<body>
 
-  <noscript>
-    <section class="section">
-      <div class="container is-max-desktop">
-        <div class="notification is-warning">
-          This project page uses JavaScript to render paper content from <code>static/data/content.json</code> and <code>static/data/lab.json</code>.
-        </div>
-      </div>
-    </section>
-  </noscript>
-
-  <!-- Scroll to Top Button -->
-  <button class="scroll-to-top" onclick="scrollToTop()" title="Scroll to top" aria-label="Scroll to top">
-    <i class="fas fa-chevron-up"></i>
-  </button>
-
-  <!-- More Works Dropdown -->
-  <!-- TODO: Lab-wide related works are managed via static/data/lab.json -->
-  <div id="more-works-container" class="more-works-container" data-section="moreWorks" hidden>
-    <button class="more-works-btn" onclick="toggleMoreWorks()" title="View More Works from Our Lab">
-      <i class="fas fa-flask"></i>
-      More Works
-      <i class="fas fa-chevron-down dropdown-arrow"></i>
-    </button>
-    <div class="more-works-dropdown" id="moreWorksDropdown">
-      <div class="dropdown-header">
-        <h4 id="more-works-title">More Works from Our Lab</h4>
-        <button class="close-btn" onclick="toggleMoreWorks()">
-          <i class="fas fa-times"></i>
-        </button>
-      </div>
-      <div id="works-list" class="works-list" data-list="lab.moreWorks"></div>
+<nav class="nav" aria-label="Sections">
+  <div class="nav-in">
+    <a class="nav-brand" href="#top">COLONY</a>
+    <div class="nav-links">
+      <a href="#overview">Overview</a><a href="#replay">Interactive demo</a><a href="#races">Experiments</a><a href="#method">Method</a><a href="#results">Results</a><a href="#bibtex">BibTeX</a>
     </div>
   </div>
+</nav>
 
-  <main id="main-content">
+<header class="hero wrap" id="top">
+  <h1 class="wordmark">COLONY</h1>
+  <p class="subtitle">Fleet Learning of Per-Edge Blockage Durations for Wait-or-Detour Decisions in Multi-Robot Delivery</p>
+  <p class="anon">Anonymous submission<br>Submitted to IEEE Robotics and Automation Letters (RA-L), 2026</p>
+  <div class="links">
+    <span class="pill soon">Paper <small>soon</small></span>
+    <span class="pill soon">Video <small>soon</small></span>
+    <span class="pill soon">Code <small>soon</small></span>
+    <a class="pill dark" href="#replay">▶ Interactive replay</a>
+  </div>
 
-    <!-- Hero -->
-    <section class="hero" id="section-hero" data-section="hero" data-bg-mode="custom" data-bg-value="linear-gradient(to bottom, var(--background-highlight) 0%, #dbeafe 60%, #f7fbff 90%, #ffffff 100%)">
-      <div class="hero-body">
-        <div class="container is-max-desktop">
-          <div class="columns is-centered">
-            <div class="column has-text-centered">
+  <figure class="card hero-fig">
+    <img class="fig-legend" src="assets/img/fig_overview_legend.png" alt="Legend: COLONY, w/o fleet learning, shut door, delivery room">
+    <div class="fig-row">
+      <div class="panel" style="flex:913 1 0"><img src="assets/img/fig_overview_a.png" alt="(a) The clinic in Gazebo"><span class="sub">(a)</span></div>
+      <div class="panel" style="flex:843 1 0"><img src="assets/img/fig_overview_b.png" alt="(b) The campus building in Gazebo"><span class="sub">(b)</span></div>
+    </div>
+    <figcaption class="caption">The same delivery in two Gazebo runs of one seed, in (a) the clinic and (b) the campus building:
+      at <i>t</i>&nbsp;=&nbsp;0 both robots find a door on their way to the delivery room (flag) shut;
+      <b style="color:var(--colony)">COLONY</b> waits, the same learner <b style="color:var(--alone)">without fleet learning</b> detours.</figcaption>
+  </figure>
 
-              <!-- TODO: Replace with your paper title -->
-              <h1 id="paper-title"
-                  class="title is-1 publication-title"
-                  data-field="paper.title"
-                  data-editable="text">
-                Academic Project Page
-              </h1>
+  <div class="stats">
+    <div class="stat"><div class="num">8</div><div class="lab">robots in Gazebo, in a clinic and a campus building</div></div>
+    <div class="stat"><div class="num">4<small>/4</small></div><div class="lab">Gazebo settings with the shortest mean round trip of the compared methods</div></div>
+    <div class="stat"><div class="num">39<small>s</small></div><div class="lab">slower at most when each robot learns from its own records only</div></div>
+    <div class="stat"><div class="num">738</div><div class="lab">days of sensor logs from real office doors, replayed</div></div>
+  </div>
+</header>
 
-              <div id="publication-authors"
-                   class="is-size-5 publication-authors"
-                   data-list="paper.authors">
-                <!-- TODO: Replace with your paper authors and their personal links -->
-              </div>
+<section id="overview">
+  <div class="wrap narrow">
+    <p class="eyebrow">01 / Overview</p>
+    <h2>Wait, or take another route?</h2>
+    <p class="abstract">A delivery robot that finds a door shut must decide whether to wait or take another route. The right choice depends
+      on how long that door usually stays shut, and one robot passes it too rarely to learn this. Existing methods either assume the
+      blockage dynamics are known or learn durations from a single robot's observations. We present <span class="sc">Colony</span>, a fleet
+      learning method in which robots share their raw observation records, not just the current states of doors and corridor obstacles,
+      and every robot learns how long blockages last on each edge of the route graph. Even pooled, the records are intermittent and
+      censored: robots see a door shut but rarely see it reopen. <span class="sc">Colony</span> filters each edge's records with a hidden
+      Markov model over a grid of transition rates, pools sparse edges through an empirical-Bayes prior per edge type, and uses the
+      resulting beliefs to plan routes and set wait limits. With eight robots in Gazebo, in a clinic and a larger campus building,
+      <span class="sc">Colony</span> had the shortest mean round trip of the compared methods. The same learner given only each robot's own
+      records was up to 39&nbsp;s slower, and two prior methods up to 119&nbsp;s. An oracle given the true rates was 16 to 21&nbsp;s faster.
+      <span class="sc">Colony</span> stayed fastest on replayed sensor logs of real office doors, whose closures do not follow the assumed model.</p>
+  </div>
+</section>
 
-              <div class="is-size-5 publication-authors">
-                <!-- TODO: Replace with your institution and conference/journal info -->
-                <span id="publication-venue"
-                      class="author-block"
-                      data-field="paper.venueText"
-                      data-editable="text">
-                  Institution Name<br>Conference name and year
-                </span>
+<section id="replay" class="band">
+  <div class="wrap">
+    <p class="eyebrow">02 / Interactive demo</p>
+    <h2>The deliveries of Fig.&nbsp;1, from any angle.</h2>
+    <p class="lede">Two Gazebo runs of one seed, redrawn from their logs, in the clinic or the campus building. Both runs see the same
+      doors open and shut; <b style="color:var(--colony)">COLONY</b> and the same learner <b style="color:var(--alone)">without fleet learning</b>
+      decide differently. Click a red panel to see the records of that door.</p>
 
-                <!-- TODO: Remove this line if no equal contribution or corresponding author -->
-                <span id="contribution-note"
-                      class="eql-cntrb"
-                      data-field="paper.contributionNote"
-                      data-editable="text"
-                      hidden>
-                </span>
-              </div>
+    <div class="mapbar">
+      <div class="maps" role="group" aria-label="Building">
+        <button class="map on" type="button" data-map="clinic" aria-pressed="true">Clinic</button>
+        <button class="map" type="button" data-map="campus" aria-pressed="false">Campus</button>
+      </div>
+      <p class="story" data-story="clinic">At <i>t</i>&nbsp;=&nbsp;0 robot&nbsp;2 finds door&nbsp;123 shut. COLONY waits 8.5&nbsp;s and
+        delivers at 14&nbsp;s; without fleet learning it detours and delivers at 280&nbsp;s.</p>
+      <p class="story" data-story="campus" hidden>At <i>t</i>&nbsp;=&nbsp;0 robot&nbsp;7 finds the corridor door shut. COLONY waits
+        34&nbsp;s and delivers at 80&nbsp;s; without fleet learning it turns back, finds three more doors shut, and delivers at 780&nbsp;s.</p>
+    </div>
 
-              <div class="column has-text-centered">
-                <div id="publication-links"
-                     class="publication-links"
-                     data-list="paper.links">
-                  <!-- TODO: Buttons such as Paper / YouTube / Code / arXiv are rendered here -->
-                </div>
-              </div>
-
-            </div>
-          </div>
+    <div class="viewer">
+      <canvas class="scene" tabindex="0" aria-label="3D replay of two Gazebo runs"></canvas>
+      <div class="poster">
+        <div>
+          <div class="tag">Runs in your browser</div>
+          <h3>Replay both runs, switch views, and open the records of any door.</h3>
+          <button class="start" type="button"><span class="tri">▶</span> Start the replay</button>
         </div>
       </div>
-    </section>
-    <!-- End Hero -->
-
-    <!-- Teaser video / image -->
-   <section class="hero teaser" id="section-teaser" data-section="teaser" data-bg-mode="fixed" data-bg-value="white" hidden>
-      <div class="container is-max-desktop">
-        <div class="hero-body" style="text-align: center;">
-
-          <!-- TODO: Replace with your teaser video -->
-          <div id="teaser-video-wrapper" hidden>
-            <video poster=""
-                   id="teaser-video"
-                   autoplay
-                   controls
-                   muted
-                   loop
-                   height="100%"
-                   preload="metadata"
-                   data-field="paper.teaser.video">
-              <!-- TODO: Add your video file path here -->
-              <source id="teaser-video-source" src="" type="video/mp4">
-            </video>
-          </div>
-
-          <!-- If you want to put a teaser image instead of video, keep this image block. -->
-          <div id="teaser-image-wrapper" hidden>
-            <img id="teaser-image"
-                 src="static/images/figures/placeholder.png"
-                 alt="Teaser image"
-                 data-field="paper.teaser.image"
-                 data-asset-kind="image"
-                 style="width: 100%; max-width: 1000px; display: block; margin: 0 auto; border-radius: 6px;">
-          </div>
-
-          <!-- TODO: Replace with your video(or img) description -->
-          <h2 id="teaser-caption"
-              class="subtitle has-text-centered"
-              data-field="paper.teaser.caption"
-              data-editable="text"
-              style="margin-top: 1.5rem; font-size: 0.95rem; line-height: 1.5;">
-            Put video(or img) description here!
-          </h2>
-        </div>
+      <div class="loading">Loading the runs…</div>
+      <div class="hud tl needs-replay" hidden>
+        <span class="chip" data-show="colony"><span class="dot" style="background:var(--colony)"></span>COLONY</span>
+        <span class="chip" data-show="alone"><span class="dot" style="background:var(--alone)"></span>w/o fleet learning</span>
+        <span class="chip" data-show="others">Other robots</span>
+        <span class="chip" style="cursor:default"><span class="sq"></span>Shut</span>
       </div>
-    </section>
-    <!-- End teaser video / image -->
-
-    <!-- Paper abstract -->
-    <section class="section hero" id="section-abstract" data-section="abstract" data-bg-mode="auto">
-      <div class="container is-max-desktop">
-        <div class="columns is-centered has-text-centered">
-          <div class="column is-four-fifths">
-            <h2 id="abstract-title" class="title is-3" hidden>Abstract</h2>
-            <div class="content has-text-justified">
-              <!-- TODO: Replace with your paper abstract -->
-              <p id="paper-abstract"
-                 data-field="paper.abstract.text"
-                 data-editable="textarea">
-                This is a placeholder abstract for the RCILab paper page template. Replace this text with the actual abstract of your paper.
-              </p>
-            </div>
-          </div>
-        </div>
+      <div class="hud tr needs-replay" hidden>
+        <span class="chip" data-view="top">Top</span>
+        <span class="chip" data-view="angled">Angled</span>
+        <span class="chip" data-view="follow" data-run="colony">Follow <span class="dot" style="background:var(--colony)"></span></span>
+        <span class="chip" data-view="follow" data-run="alone">Follow <span class="dot" style="background:var(--alone)"></span></span>
       </div>
-    </section>
-    <!-- End paper abstract -->
-
-    <!-- Image carousel -->
-    <section class="hero is-small" id="section-image-carousel" data-section="imageCarousel" data-bg-mode="auto" hidden>
-      <div class="hero-body">
-        <div class="container">
-          <h2 id="image-carousel-title" class="title is-3 has-text-centered" hidden></h2>
-          <div id="results-carousel" class="carousel results-carousel" data-list="paper.figureCarousel.items">
-            <!-- TODO: Replace with your research result images -->
-          </div>
-        </div>
+      <div class="door-panel" hidden>
+        <button class="x" type="button" aria-label="Close">×</button>
+        <h4>Door</h4>
+        <p class="counts"></p>
+        <canvas></canvas>
       </div>
-    </section>
-    <!-- End image carousel -->
+    </div>
 
-    <!-- Youtube video -->
-     <section class="hero is-small" id="section-youtube" data-section="youtube" data-bg-mode="auto" hidden>
-      <div class="hero-body">
-        <div class="container is-max-desktop">
-          <div class="columns is-centered">
-            <div class="column is-four-fifths has-text-centered">
-              <h2 class="title is-3" id="youtube-section-title" hidden></h2>
+    <div class="controls needs-replay" hidden>
+      <button class="ctl primary play" type="button">▶ Play</button>
+      <input class="timebar" type="range" min="0" value="0" aria-label="Time in the shift">
+      <span class="tlabel">0:00:00</span>
+      <select class="ctl speed" aria-label="Playback speed">
+        <option value="1">1×</option><option value="5" selected>5×</option><option value="20">20×</option><option value="60">60×</option>
+      </select>
+      <button class="ctl jump" type="button">↺ Fig.&nbsp;1 delivery</button>
+    </div>
+    <div class="keys needs-replay" hidden>
+      <span><kbd>Space</kbd>play / pause</span><span><kbd>1</kbd><kbd>2</kbd>top, angled</span>
+      <span><kbd>3</kbd><kbd>4</kbd>follow blue, orange</span><span><kbd>←</kbd><kbd>→</kbd>10&nbsp;s</span>
+    </div>
+    <p class="note">Redrawn from the runs' logs, not a Gazebo recording. The logs hold each robot's pose when it reaches or leaves a
+      vertex of the route graph and at a few events; in between, robots move along the edge's path at constant speed. Doors and
+      obstacle zones follow the runs' true open/shut schedule (one zone kind; clinic seed 60017, campus building seed 60011).</p>
+  </div>
+</section>
 
-              <div style="max-width: 960px; margin: 0 auto;">
-                <div class="publication-video">
-                  <iframe id="youtube-embed"
-                          src=""
-                          data-field="paper.youtube.embedUrl"
-                          frameborder="0"
-                          allow="autoplay; encrypted-media"
-                          allowfullscreen>
-                  </iframe>
-                </div>
-              </div>
+<section id="races">
+  <div class="wrap">
+    <p class="eyebrow">03 / Experiments</p>
+    <h2>One request, eight methods, the same doors.</h2>
+    <p class="lede">Each video replays one delivery request in the Gazebo runs of eight methods with the same seed, so all eight
+      robots leave the depot together and meet the same doors. These are requests where <b style="color:var(--colony)">COLONY</b>'s
+      robot arrived first; the results below average over all requests.</p>
+    <div class="races">
+      <figure class="race">
+        <video src="assets/video/race_clinic.mp4" poster="assets/video/race_clinic.jpg" muted loop playsinline preload="none"></video>
+        <figcaption><span class="where"><b>Clinic</b> · one zone kind</span><span class="res">COLONY 95&nbsp;s · next 158&nbsp;s</span></figcaption>
+      </figure>
+      <figure class="race">
+        <video src="assets/video/race_clinic_two.mp4" poster="assets/video/race_clinic_two.jpg" muted loop playsinline preload="none"></video>
+        <figcaption><span class="where"><b>Clinic</b> · two zone kinds</span><span class="res">COLONY 121&nbsp;s · next 546&nbsp;s</span></figcaption>
+      </figure>
+      <figure class="race">
+        <video src="assets/video/race_logged.mp4" poster="assets/video/race_logged.jpg" muted loop playsinline preload="none"></video>
+        <figcaption><span class="where"><b>Clinic</b> · real door logs</span><span class="res">COLONY 82&nbsp;s · next 131&nbsp;s</span></figcaption>
+      </figure>
+      <figure class="race">
+        <video src="assets/video/race_campus.mp4" poster="assets/video/race_campus.jpg" muted loop playsinline preload="none"></video>
+        <figcaption><span class="where"><b>Campus</b> · one zone kind</span><span class="res">COLONY 172&nbsp;s · next 282&nbsp;s</span></figcaption>
+      </figure>
+    </div>
+    <p class="note">Replays of logged runs, drawn on a top-down Gazebo render: each tile follows the robot that takes the
+      request in that method's run. Click a video to watch it full screen.</p>
+  </div>
+</section>
 
-            </div>
-          </div>
-        </div>
+<section id="method">
+  <div class="wrap">
+    <p class="eyebrow">04 / Method</p>
+    <h2>Every robot learns from the fleet's records.</h2>
+    <figure class="card fig" style="margin:0">
+      <img src="assets/img/fig_overview_c.png" alt="(c) COLONY on every robot; the log holds records of the two doors in (a)">
+      <figcaption class="caption"><span class="sc">Colony</span> on every robot; the log holds records of the two doors in (a).</figcaption>
+    </figure>
+    <ul class="bullets two" style="margin-top:22px">
+      <li>Robots share their raw observation records, not just the current states of doors and corridor obstacles.</li>
+      <li>Each edge's records are filtered with a hidden Markov model over a grid of transition rates.</li>
+      <li>Sparse edges are pooled through an empirical-Bayes prior per edge type.</li>
+      <li>The resulting beliefs plan routes and set wait limits.</li>
+    </ul>
+    <figure class="card fig mid" style="margin:28px 0 0">
+      <img class="fig-legend" src="assets/img/fig_buildings_legend.png" alt="Legend for the building figure">
+      <div class="fig-row">
+        <div class="panel" style="flex:469 1 0"><img src="assets/img/fig_buildings_a.png" alt="(a) The clinic"><span class="sub">(a)</span></div>
+        <div class="panel" style="flex:406 1 0"><img src="assets/img/fig_buildings_b.png" alt="(b) The campus building"><span class="sub">(b)</span></div>
       </div>
-    </section>
-    <!-- End youtube video -->
+      <figcaption class="caption">(a) The clinic and (b) the campus building. Top: Gazebo at the moment of the scene in Fig.&nbsp;1
+        (closed zone panels red). Bottom: the floor plan with the route graph used in 2D and 3D and one seed's obstacle zones.</figcaption>
+    </figure>
+  </div>
+</section>
 
-    <!-- Video carousel -->
-    <section class="hero is-small" id="section-video-carousel" data-section="videoCarousel" data-bg-mode="auto" hidden>
-      <div class="hero-body">
-        <div class="container is-max-desktop">
-          <div class="columns is-centered">
-            <div class="column is-four-fifths has-text-centered">
-              <h2 id="video-carousel-title" class="title is-3" hidden></h2>
-
-              <div style="max-width: 960px; margin: 0 auto;">
-                <div id="video-carousel" class="carousel results-carousel" data-list="paper.videoCarousel.items">
-                  <!-- TODO: Replace with your carousel videos -->
-                </div>
-              </div>
-
-            </div>
-          </div>
-        </div>
+<section id="results" class="band">
+  <div class="wrap">
+    <p class="eyebrow">05 / Results</p>
+    <h2>Compared methods and Gazebo results.</h2>
+    <div class="card fig table-wrap">
+      <table class="res" id="tab-main"></table>
+    </div>
+    <p class="tnote"><i>T̄</i>: mean round-trip time over 20 seeds. Δ: paired change to <span class="sc">Colony</span> (positive: slower).
+      Real door logs: the clinic's doors replay sensor logs of real office doors.</p>
+    <p class="ttitle">2D results in the clinic's one zone kind cell: mean round-trip time.</p>
+    <div class="card fig table-wrap">
+      <table class="res" id="tab-2d"></table>
+    </div>
+    <p class="tnote">Values in s. <span class="sc">Colony</span>: mean round-trip time. Others: paired change Δ to
+      <span class="sc">Colony</span> (positive: slower). 50 seeds per condition.</p>
+    <figure class="card fig small" style="margin:28px 0 0">
+      <div class="fig-row">
+        <div class="panel" style="flex:600 1 0"><img src="assets/img/fig_ablation_a.png" alt="(a) Round trip change"><span class="sub">(a)</span></div>
+        <div class="panel" style="flex:285 1 0"><img src="assets/img/fig_ablation_b.png" alt="(b) Knowledge error change"><span class="sub">(b)</span></div>
       </div>
-    </section>
-    <!-- End video carousel -->
+      <figcaption class="caption">2D ablations in both clinic cells: paired change to <span class="sc">Colony</span> in (a) round trip
+        and (b) knowledge error (positive: worse), means over 50 seeds.</figcaption>
+    </figure>
+  </div>
+</section>
 
-    <!-- Paper poster -->
-    <section class="hero is-small" id="section-poster" data-section="poster" data-bg-mode="auto" hidden>
-      <div class="hero-body">
-        <div class="container is-max-desktop">
-          <div class="columns is-centered">
-            <div class="column is-four-fifths has-text-centered">
-              <h2 class="title is-3" id="poster-title" hidden></h2>
-
-              <!-- TODO: Replace with your poster PDF -->
-              <div style="text-align: center;">
-                <iframe id="poster-iframe"
-                        src=""
-                        data-field="paper.poster.pdf"
-                        style="width: 100%; max-width: 900px; aspect-ratio: 210 / 260; border: none; display: block; margin: 0 auto;">
-                </iframe>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-    <!-- End paper poster -->
-
-    <!-- BibTex citation -->
-    <section class="section" id="BibTeX" data-section="bibtex" data-bg-mode="auto">
-      <div class="container is-max-desktop content">
-        <div class="bibtex-header">
-          <h2 id="bibtex-title" class="title" hidden>BibTeX</h2>
-          <button class="copy-bibtex-btn" onclick="copyBibTeX()" title="Copy BibTeX to clipboard">
-            <i class="fas fa-copy"></i>
-            <span class="copy-text">Copy</span>
-          </button>
-        </div>
-        <pre id="bibtex-code"
-             data-field="paper.bibtex.content"
-             data-editable="textarea"><code>@article{YourPaperKey2024,
-  title={Your Paper Title Here},
-  author={First Author and Second Author and Third Author},
-  journal={Conference/Journal Name},
-  year={2024},
-  url={https://your-domain.com/your-project-page}
+<section id="bibtex">
+  <div class="wrap narrow">
+    <p class="eyebrow">06 / BibTeX</p>
+    <div class="bib">
+      <button class="copy" type="button">Copy</button>
+<pre><code>@article{colony2026,
+  title   = {{COLONY}: Fleet Learning of Per-Edge Blockage Durations for
+             Wait-or-Detour Decisions in Multi-Robot Delivery},
+  author  = {Anonymous},
+  journal = {IEEE Robotics and Automation Letters},
+  note    = {Submitted},
+  year    = {2026}
 }</code></pre>
-      </div>
-    </section>
-    <!-- End BibTex citation -->
-
-
-    <!-- People -->
-    <section class="section hero" id="section-people" data-section="people" data-bg-mode="auto" hidden>
-      <div class="container is-max-desktop">
-        <div class="columns is-centered">
-          <div class="column is-four-fifths has-text-centered">
-            <h2 id="people-title" class="title is-3" hidden></h2>
-
-            <!-- 4명 이하 -->
-            <div id="people-grid"
-                class="columns is-centered is-multiline is-variable is-6"
-                hidden>
-            </div>
-
-            <!-- 5명 이상 -->
-            <div id="people-carousel-wrapper" class="people-carousel-wrapper" hidden>
-              <button id="people-prev" class="slider-navigation-previous is-hidden" type="button" aria-label="Previous people">
-                &#10094;
-              </button>
-
-              <div class="people-carousel-viewport">
-                <div id="people-track" class="people-carousel-track"></div>
-              </div>
-
-              <button id="people-next" class="slider-navigation-next is-hidden" type="button" aria-label="Next people">
-                &#10095;
-              </button>
-            </div>
-
-            <div id="people-pagination" class="people-pagination slider-pagination" hidden></div>
-          </div> 
-        </div>
-      </div>
-    </section>
-    <!-- End People -->
-
-
-  </main>
-
-  <!-- =========================================================
-       Templates for runtime rendering
-       - Central manager can also use these field/list bindings
-       ========================================================= -->
-
-  <template id="author-template">
-    <span class="author-block">
-      <a class="author-link" href="#" target="_blank" rel="noopener"></a><sup class="author-mark" hidden></sup><span class="author-comma">,</span>
-    </span>
-  </template>
-
-  <template id="link-button-template">
-    <span class="link-block">
-      <a href="#"
-         target="_blank"
-         class="external-link button is-normal is-rounded is-dark"
-         rel="noopener">
-        <span class="icon"></span>
-        <span class="button-text"></span>
-      </a>
-    </span>
-  </template>
-
-  <template id="work-item-template">
-    <a href="#"
-       class="work-item"
-       target="_blank"
-       rel="noopener">
-      <div class="work-info">
-        <h5 class="work-title">Paper Title</h5>
-        <p class="work-description">Brief description of the work and its main contribution.</p>
-        <span class="work-venue">Conference/Journal 2024</span>
-      </div>
-      <i class="fas fa-external-link-alt"></i>
-    </a>
-  </template>
-
-  <template id="figure-carousel-item-template">
-    <div class="item">
-      <img class="carousel-image"
-           src="static/images/figures/placeholder.png"
-           alt="Research result visualization"
-           loading="lazy">
-      <h2 class="subtitle has-text-centered carousel-caption">Figure description.</h2>
     </div>
-  </template>
+  </div>
+</section>
 
-  <template id="video-carousel-item-template">
-    <div class="item">
-      <video class="carousel-video"
-             poster=""
-             controls
-             muted
-             loop
-             height="100%"
-             preload="metadata"
-             style="display: block; margin: 0 auto;">
-        <source class="carousel-video-source" src="" type="video/mp4">
-      </video>
-      <h2 class="subtitle has-text-centered carousel-video-caption" hidden></h2>
-    </div>
-  </template>
+<footer>
+  <div class="wrap">Anonymous submission</div>
+</footer>
 
-  <template id="person-template">
-    <div class="column is-one-quarter">
-      <div class="people-grid-card has-text-centered">
-        <a class="person-image-link" href="#" target="_blank" rel="noopener">
-          <img class="person-image"
-              src="static/images/people/placeholder.png"
-              alt="Person"
-              style="width: 100%; max-width: 220px; aspect-ratio: 3 / 4; object-fit: cover; margin: 0 auto; display: block;">
-        </a>
-        <p style="margin-top: 12px;">
-          <a class="person-link" href="#" target="_blank" rel="noopener">Person Name</a>
-        </p>
-      </div>
-    </div>
-  </template>
+<script type="module">
+  import { startReplay } from "./assets/js/replay.js";
+  const sec = document.getElementById("replay");
+  let started = false;
+  const local = ["127.0.0.1", "localhost"].includes(location.hostname);
+  const report = (err) => {
+    const msg = String((err && (err.stack || err.message)) || err);
+    console.error(err);
+    const box = sec.querySelector(".loading");
+    box.textContent = "The replay could not start here: " + (err && err.message ? err.message : msg) +
+      ". Try Chrome, Firefox or Safari with hardware acceleration on.";
+    box.style.display = "flex";
+    if (local) fetch("/__replay_error?" + encodeURIComponent(navigator.userAgent + " | " + msg).slice(0, 1800)).catch(() => {});
+  };
+  window.addEventListener("replay-error", (e) => report(e.detail));
+  // the building of the replay; a switch keeps the view and stops the replay shown so far once the new runs are loaded
+  const q = new URLSearchParams(location.search);
+  const tabs = [...sec.querySelectorAll("[data-map]")];
+  let map = q.get("map") === "campus" ? "campus" : "clinic", seq = 0;
+  const showMap = (m) => {
+    tabs.forEach((b) => { const on = b.dataset.map === m; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+    sec.querySelectorAll("[data-story]").forEach((n) => { n.hidden = n.dataset.story !== m; });
+  };
+  showMap(map);
+  const go = (m, first = false) => {
+    if (started && m === map) return;
+    const my = ++seq;
+    started = true; map = m; showMap(m);
+    const prev = window.colonyReplay ? window.colonyReplay.state() : {};
+    startReplay(sec, {
+      map: m, view: prev.view, run: prev.run, paused: first && q.has("paused"), isCurrent: () => my === seq,
+      onReady: () => { if (window.colonyReplay) { window.colonyReplay.destroy(); window.colonyReplay = null; } },
+    }).then((api) => {
+      if (!api) return;
+      if (my !== seq) { api.destroy(); return; }
+      window.colonyReplay = api;
+    }).catch((err) => { if (my === seq) { started = false; report(err); } });
+  };
+  sec.querySelector(".start").addEventListener("click", () => go(map));
+  tabs.forEach((b) => b.addEventListener("click", () => go(b.dataset.map)));
+  // optional deep link: ?replay&map=clinic|campus&t=4170&view=top|angled|follow&run=colony|alone&door=123&paused
+  if (q.has("replay") || q.has("autostart")) {
+    go(map, true);
+    const wait = setInterval(() => {
+      if (!window.colonyReplay) return;
+      clearInterval(wait);
+      if (q.has("t")) window.colonyReplay.seek(+q.get("t"));
+      if (q.has("view")) window.colonyReplay.setView(q.get("view"), q.get("run") || undefined);
+      if (q.has("door")) window.colonyReplay.pick(+q.get("door"));
+      if (q.has("paused")) window.colonyReplay.setPlaying(false);
+    }, 50);
+  }
 
-  <template id="person-carousel-card-template">
-    <div class="people-card has-text-centered">
-      <a class="person-image-link" href="#" target="_blank" rel="noopener">
-        <img class="person-image"
-            src="static/images/people/placeholder.png"
-            alt="Person">
-      </a>
-      <p class="people-card-name">
-        <a class="person-link" href="#" target="_blank" rel="noopener">Person Name</a>
-      </p>
-    </div>
-  </template>
-
-  <footer class="footer" data-bg-mode="auto">
-    <div class="container">
-      <div class="columns is-centered">
-        <div class="column is-8">
-          <div class="content">
-            <p>
-              This page was built using the
-              <a href="https://github.com/eliahuhorwitz/Academic-project-page-template" target="_blank" rel="noopener">
-                Academic Project Page Template
-              </a>
-              which was adopted from the
-              <a href="https://nerfies.github.io" target="_blank" rel="noopener">Nerfies</a>
-              project page. You are free to borrow the source code of this website, we just ask that you link back to the original template in the footer.
-              <br><br>
-              This RCILab template adapts the original template for reusable lab-wide paper pages.
-              <br><br>
-              This website template is licensed under a
-              <a rel="license" href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank">
-                Creative Commons Attribution-ShareAlike 4.0 International License
-              </a>.
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
-  </footer>
-
-  <!-- Statcounter tracking code -->
-  <!-- You can add a tracker to track page visits by creating an account at statcounter.com -->
-  <!-- End of Statcounter Code -->
-
+  // Table I, from the paper's numbers (assets/data/table_main.json)
+  const rows = [
+    ["OURS_COLONY", "COLONY (ours)", [1, 1, 1, 1, 1], "ours"],
+    ["OURS_NEWS", "&nbsp;&nbsp;w/o fleet learning", [1, 1, 0, 1, 1]],
+    ["FLEET_MLE", "Fleet MLE", [1, 1, 1, 1, 1]],
+    ["ALWAYS_WAIT", "Always wait", [1, 0, 0, 0, 1], "sep"],
+    ["ALWAYS_DETOUR", "Always detour", [1, 0, 0, 0, 0]],
+    ["OSCAR", "OSCAR", [0, 1, 0, 0, 1], "sep"],
+    ["OSCAR_NEWS", "OSCAR-states", [1, 1, 0, 0, 1]],
+    ["OSCAR_FLEET", "OSCAR-fleet", [1, 1, 1, 0, 1]],
+    ["WILDE", "Wilde", [1, 0, 0, 1, 0]],
+    ["KNOWN", "Oracle", [1, 0, 0, 1, 1], "sep"],
+  ];
+  const cells = ["one", "two", "logged", "ring"];
+  fetch("assets/data/table_main.json").then((r) => r.json()).then((v) => {
+    const head = `<tr><th></th><th colspan="5">Properties</th><th colspan="6">Clinic</th><th colspan="2">Campus</th></tr>
+      <tr><th></th><th>Shared states</th><th>Learns durations</th><th>From fleet records</th><th>Per-edge model</th><th>Waits</th>
+      <th colspan="2">One zone kind</th><th colspan="2">Two zone kinds</th><th colspan="2">Real door logs</th><th colspan="2">One zone kind</th></tr>
+      <tr><th>Method</th><th></th><th></th><th></th><th></th><th></th>${cells.map(() => "<th><i>T̄</i> (s) ↓</th><th>Δ (s)</th>").join("")}</tr>`;
+    const body = rows.map(([key, name, props, cls]) => {
+      const p = props.map((x) => x ? '<td class="yes">✓</td>' : '<td class="no">×</td>').join("");
+      const nums = cells.map((c) => {
+        const rt = v[`tm/${c}/${key}/rt`] ?? "–", d = v[`tm/${c}/${key}/d`] ?? "";
+        return `<td class="${key === "OURS_COLONY" ? "b" : ""}">${rt}</td><td>${d || (key === "OURS_COLONY" ? "" : "–")}</td>`;
+      }).join("");
+      return `<tr class="${cls || ""}"><td>${name}</td>${p}${nums}</tr>`;
+    }).join("");
+    document.getElementById("tab-main").innerHTML = `<thead>${head}</thead><tbody>${body}</tbody>`;
+  });
+  // Table II (2D), from the paper's numbers (assets/data/table_2d.json), bold where the paper sets it in bold
+  const rows2 = [
+    ["OURS_COLONY", "COLONY (ours)", "ours"],
+    ["OURS_NEWS", "&nbsp;&nbsp;w/o fleet learning"],
+    ["FLEET_MLE", "Fleet MLE"],
+    ["OSCAR", "OSCAR"],
+    ["OSCAR_NEWS", "OSCAR-states"],
+    ["OSCAR_FLEET", "OSCAR-fleet"],
+    ["WILDE", "Wilde"],
+    ["KNOWN", "Oracle", "sep"],
+  ];
+  const cells2 = ["n2", "n4", "n8", "n16", "join", "change", "heavy", "misread"];
+  fetch("assets/data/table_2d.json").then((r) => r.json()).then((v) => {
+    const head = `<tr><th></th><th colspan="4">Fleet size (robots)</th><th>Robots joining</th><th>Doors change</th><th colspan="2">Robustness</th></tr>
+      <tr><th>Method</th><th>2</th><th>4</th><th>8</th><th>16</th><th>test deliveries</th><th>last hour</th>
+      <th>heavy tails, mislabels</th><th>misread gates</th></tr>`;
+    const body = rows2.map(([key, name, cls]) => `<tr class="${cls || ""}"><td>${name}</td>${cells2.map((c) =>
+      `<td class="${v[`td/${c}/${key}/b`] ? "b" : ""}">${v[`td/${c}/${key}`] ?? "–"}</td>`).join("")}</tr>`).join("");
+    document.getElementById("tab-2d").innerHTML = `<thead>${head}</thead><tbody>${body}</tbody>`;
+  });
+  // BibTeX copy
+  const cp = document.querySelector("#bibtex .copy");
+  cp.addEventListener("click", async () => {
+    const text = document.querySelector("#bibtex code").textContent;
+    try { await navigator.clipboard.writeText(text); cp.textContent = "Copied"; }
+    catch { const r = document.createRange(); r.selectNodeContents(document.querySelector("#bibtex code"));
+      getSelection().removeAllRanges(); getSelection().addRange(r); cp.textContent = "Selected"; }
+    setTimeout(() => (cp.textContent = "Copy"), 1600);
+  });
+  // race videos: play while on screen; click for full screen
+  const vids = [...document.querySelectorAll(".race video")];
+  const io = new IntersectionObserver((es) => es.forEach((e) => {
+    const v = e.target;
+    if (e.isIntersecting) { if (v.preload === "none") v.preload = "auto"; v.play().catch(() => {}); } else v.pause();
+  }), { threshold: 0.35 });
+  vids.forEach((v) => {
+    io.observe(v);
+    v.addEventListener("click", () => { (v.requestFullscreen || v.webkitEnterFullscreen || (() => {})).call(v); v.controls = true; });
+    v.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) v.controls = false; });
+  });
+</script>
 </body>
 </html>
