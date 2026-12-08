@@ -1,4 +1,7 @@
 /* COLONY project page. Light, quiet layout; the paper's figure colours as accents. */
+/* Inter from Google Fonts, imported here and not linked in the HTML: Anonymous GitHub's proxy rewrites a Google Fonts
+   link to fonts on its own server, which the sandboxed page cannot load (no CORS headers); Google's font files can be. */
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
 :root {
   --page: #ffffff;
   --band: #f5f5f7;

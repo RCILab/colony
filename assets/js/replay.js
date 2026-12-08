@@ -1,8 +1,33 @@
 // Replay of two Gazebo runs of one seed, redrawn from their logs: the deliveries of Fig. 1 in the clinic and the campus
-// building (assets/data/<map>_fig1.json, built by paper/project_page/build_page_data.py). Plan (x, y) in metres maps to
+// building (assets/data/<map>_fig1.js, built by paper/project_page/build_page_data.py). Plan (x, y) in metres maps to
 // three.js (x, 0, -y). startReplay can be called again with another map: the page destroys the running replay first.
-import * as THREE from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+// A classic script, not a module, that loads its data with script tags, not fetch: Anonymous GitHub serves the page in
+// a sandbox with an opaque origin and no CORS headers, where module scripts and fetch from the page's own server are
+// blocked (2026-12-08). three.js comes from the CDN in the page's import map, which sends CORS headers.
+(() => {
+let THREE, OrbitControls;                // imported on the first replay
+async function loadThree() {
+  if (THREE) return;
+  const [three, controls] = await Promise.all([import("three"), import("three/addons/controls/OrbitControls.js")]);
+  THREE = three; OrbitControls = controls.OrbitControls;
+}
+// a data file is a script that sets window.COLONY_DATA[name]; the page's tables load theirs the same way
+const pending = {};
+function loadColonyData(name) {
+  const store = (window.COLONY_DATA = window.COLONY_DATA || {});
+  if (store[name]) return Promise.resolve(store[name]);
+  if (!pending[name]) {
+    pending[name] = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = `assets/data/${name}.js`;
+      s.onload = () => { s.remove(); if (store[name]) resolve(store[name]); else reject(new Error(`no data in ${name}.js`)); };
+      s.onerror = () => { s.remove(); reject(new Error(`could not load the runs (${name}.js)`)); };
+      document.head.appendChild(s);
+    });
+    pending[name].catch(() => { delete pending[name]; });
+  }
+  return pending[name];
+}
 
 const C = { colony: 0x1565c0, alone: 0xef6c00, shut: 0xc62828, wall: 0xcfd4db, floor: 0xfafaf8, yard: 0xe2eadb, edge: 0xa9b6c1,
   flag: 0xf4a300 };
@@ -14,15 +39,8 @@ const FOV_DEG = 38;                      // vertical field of view of both rende
 const topDist = ([x0, y0, x1, y1], asp) => 1.18 * Math.max(y1 - y0, (x1 - x0) / asp) / (2 * Math.tan(FOV_DEG * Math.PI / 360));
 // the angled view backs off on narrow (phone) viewers so that the building stays in the frame
 const narrow = (asp) => Math.max(1, 1.5 / asp);
-const MAPS = { clinic: "assets/data/clinic_fig1.json", campus: "assets/data/campus_fig1.json" };
-const cache = {};
-function loadMap(map) {
-  if (!cache[map]) {
-    cache[map] = fetch(MAPS[map]).then((r) => { if (!r.ok) throw new Error(`could not load the runs (${r.status})`); return r.json(); });
-    cache[map].catch(() => { delete cache[map]; });
-  }
-  return cache[map];
-}
+const MAPS = { clinic: "clinic_fig1", campus: "campus_fig1" };
+const loadMap = (map) => loadColonyData(MAPS[map]);
 let hasGL = null;                        // probed once
 
 const fmt = (t) => {
@@ -83,12 +101,12 @@ class Track {
   }
 }
 
-export async function startReplay(el, opts = {}) {
+async function startReplay(el, opts = {}) {
   const $ = (s) => el.querySelector(s);
   const loading = $(".loading");
   loading.textContent = "Loading the runs…";
   loading.style.display = "flex";
-  const data = await loadMap(MAPS[opts.map] ? opts.map : "clinic");
+  const [data] = await Promise.all([loadMap(MAPS[opts.map] ? opts.map : "clinic"), loadThree()]);
   if (opts.isCurrent && !opts.isCurrent()) return null;         // another building was chosen meanwhile
   if (opts.onReady) opts.onReady();                               // the page stops the replay shown so far
   const viewer = $(".viewer"), canvas = $("canvas.scene");
@@ -725,3 +743,7 @@ function startCanvas3D(el, data, opts = {}) {
     },
   };
 }
+
+window.startReplay = startReplay;
+window.loadColonyData = loadColonyData;
+})();

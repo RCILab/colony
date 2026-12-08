@@ -1,4 +1,4 @@
-{
+(window.COLONY_DATA = window.COLONY_DATA || {})["table_main"] = {
  "tmrequests/two": "2,864",
  "tm/two/OURS_COLONY/rt": "287.6",
  "tm/two/OURS_COLONY/d": "",
@@ -56,10 +56,10 @@
  "tm/one/WILDE/d": "+7.2",
  "tm/one/WILDE/f": "0",
  "tm/two/KNOWN/rt": "269.0",
- "tm/two/KNOWN/d": "−18.6",
+ "tm/two/KNOWN/d": "\u221218.6",
  "tm/two/KNOWN/f": "0",
  "tm/one/KNOWN/rt": "268.7",
- "tm/one/KNOWN/d": "−16.4",
+ "tm/one/KNOWN/d": "\u221216.4",
  "tm/one/KNOWN/f": "0",
  "tmrequests/ring": "1,753",
  "tm/ring/ALWAYS_DETOUR/rt": "626.2",
@@ -69,7 +69,7 @@
  "tm/ring/FLEET_MLE/rt": "452.4",
  "tm/ring/FLEET_MLE/d": "+20.3",
  "tm/ring/KNOWN/rt": "410.6",
- "tm/ring/KNOWN/d": "−21.4",
+ "tm/ring/KNOWN/d": "\u221221.4",
  "tm/ring/OSCAR/rt": "545.6",
  "tm/ring/OSCAR/d": "+113.6",
  "tm/ring/OSCAR_FLEET/rt": "471.6",
@@ -103,4 +103,4 @@
  "tm/logged/WILDE/d": "+19.6",
  "tm/logged/ALWAYS_WAIT/rt": "4,745.4",
  "tm/logged/ALWAYS_WAIT/d": "+4,159.6"
-}
+};

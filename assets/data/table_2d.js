@@ -1,4 +1,4 @@
-{
+(window.COLONY_DATA = window.COLONY_DATA || {})["table_2d"] = {
  "td/n2/OURS_COLONY/b": 1,
  "td/n2/OURS_COLONY": "266.4",
  "td/n2/OURS_NEWS": "+12.6",
@@ -7,7 +7,7 @@
  "td/n2/OSCAR_NEWS": "+10.6",
  "td/n2/OSCAR_FLEET": "+12.3",
  "td/n2/WILDE": "+9.2",
- "td/n2/KNOWN": "−20.0",
+ "td/n2/KNOWN": "\u221220.0",
  "td/n4/OURS_COLONY/b": 1,
  "td/n4/OURS_COLONY": "267.0",
  "td/n4/OURS_NEWS": "+7.0",
@@ -16,7 +16,7 @@
  "td/n4/OSCAR_NEWS": "+14.8",
  "td/n4/OSCAR_FLEET": "+17.1",
  "td/n4/WILDE": "+10.3",
- "td/n4/KNOWN": "−15.7",
+ "td/n4/KNOWN": "\u221215.7",
  "td/n8/OURS_COLONY/b": 1,
  "td/n8/OURS_COLONY": "264.9",
  "td/n8/OURS_NEWS": "+6.8",
@@ -25,7 +25,7 @@
  "td/n8/OSCAR_NEWS": "+13.7",
  "td/n8/OSCAR_FLEET": "+16.3",
  "td/n8/WILDE": "+11.3",
- "td/n8/KNOWN": "−13.1",
+ "td/n8/KNOWN": "\u221213.1",
  "td/n16/OURS_COLONY/b": 1,
  "td/n16/OURS_COLONY": "281.5",
  "td/n16/OURS_NEWS": "+8.7",
@@ -34,7 +34,7 @@
  "td/n16/OSCAR_NEWS": "+16.1",
  "td/n16/OSCAR_FLEET": "+17.6",
  "td/n16/WILDE": "+11.8",
- "td/n16/KNOWN": "−11.7",
+ "td/n16/KNOWN": "\u221211.7",
  "td/join/OURS_COLONY/b": 1,
  "td/join/OURS_COLONY": "262.3",
  "td/join/OURS_NEWS": "+32.2",
@@ -51,8 +51,8 @@
  "td/change/OSCAR_NEWS": "+34.6",
  "td/change/OSCAR_FLEET": "+40.1",
  "td/change/WILDE/b": 1,
- "td/change/WILDE": "−4.7",
- "td/change/KNOWN": "−18.0",
+ "td/change/WILDE": "\u22124.7",
+ "td/change/KNOWN": "\u221218.0",
  "td/heavy/OURS_COLONY/b": 1,
  "td/heavy/OURS_COLONY": "338.7",
  "td/heavy/OURS_NEWS": "+4.9",
@@ -61,7 +61,7 @@
  "td/heavy/OSCAR_NEWS": "+29.4",
  "td/heavy/OSCAR_FLEET": "+32.3",
  "td/heavy/WILDE": "+7.6",
- "td/heavy/KNOWN": "–",
+ "td/heavy/KNOWN": "\u2013",
  "td/misread/OURS_COLONY/b": 1,
  "td/misread/OURS_COLONY": "270.9",
  "td/misread/OURS_NEWS": "+8.5",
@@ -70,5 +70,5 @@
  "td/misread/OSCAR_NEWS": "+16.7",
  "td/misread/OSCAR_FLEET": "+19.5",
  "td/misread/WILDE": "+25.2",
- "td/misread/KNOWN": "–"
-}
+ "td/misread/KNOWN": "\u2013"
+};
