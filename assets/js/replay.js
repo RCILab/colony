@@ -41,6 +41,8 @@ const topDist = ([x0, y0, x1, y1], asp) => 1.18 * Math.max(y1 - y0, (x1 - x0) / 
 const narrow = (asp) => Math.max(1, 1.5 / asp);
 const MAPS = { clinic: "clinic_fig1", campus: "campus_fig1" };
 const loadMap = (map) => loadColonyData(MAPS[map]);
+// which of two robots at the same spot is drawn in front: the highlighted ones, then COLONY's
+const front = (run, focus) => (focus ? 2 : 0) + (run === "colony" ? 1 : 0);
 let hasGL = null;                        // probed once
 
 const fmt = (t) => {
@@ -70,35 +72,443 @@ function lowerIndex(arr, t) {           // last i with arr[i] <= t
 }
 
 class Track {
-  constructor(kf) {
+  constructor(kf, off = null) {
     this.t = Float64Array.from(kf, (k) => k[0]);
     this.x = Float32Array.from(kf, (k) => k[1]);
     this.y = Float32Array.from(kf, (k) => k[2]);
     this.heading = 0;
+    this.off = off;                      // offset of the drawn position from the logged one (drawnPaths), or null
   }
   at(t) {
     const n = this.t.length;
     if (!n) return null;
-    let i = lowerIndex(this.t, t);
-    if (i < 0) return { x: this.x[0], y: this.y[0] };
-    if (i >= n - 1) return { x: this.x[n - 1], y: this.y[n - 1] };
-    const u = (t - this.t[i]) / Math.max(1e-6, this.t[i + 1] - this.t[i]);
-    const x = this.x[i] + u * (this.x[i + 1] - this.x[i]), y = this.y[i] + u * (this.y[i + 1] - this.y[i]);
-    // heading: direction of travel over the next metre of the path (kept when standing)
-    for (let j = i + 1; j < Math.min(n, i + 12); j++) {
-      const dx = this.x[j] - x, dy = this.y[j] - y;
-      if (dx * dx + dy * dy > 0.04) { this.heading = Math.atan2(dy, dx); break; }
+    const i = lowerIndex(this.t, t);
+    let x, y;
+    if (i < 0) { x = this.x[0]; y = this.y[0]; }
+    else if (i >= n - 1) { x = this.x[n - 1]; y = this.y[n - 1]; }
+    else {
+      const u = (t - this.t[i]) / Math.max(1e-6, this.t[i + 1] - this.t[i]);
+      x = this.x[i] + u * (this.x[i + 1] - this.x[i]); y = this.y[i] + u * (this.y[i + 1] - this.y[i]);
+      // heading: direction of travel over the next metre of the path (kept when standing)
+      for (let j = i + 1; j < Math.min(n, i + 12); j++) {
+        const dx = this.x[j] - x, dy = this.y[j] - y;
+        if (dx * dx + dy * dy > 0.04) { this.heading = Math.atan2(dy, dx); break; }
+      }
+    }
+    const o = this.off;
+    if (o) {                             // on the grid of drawnPaths, with the heading of the drawn path
+      const f = Math.min(Math.max(t / DT, 0), o.dx.length - 1), a = Math.floor(f), b = Math.min(a + 1, o.dx.length - 1), u = f - a;
+      x += o.dx[a] + u * (o.dx[b] - o.dx[a]); y += o.dy[a] + u * (o.dy[b] - o.dy[a]);
+      this.heading = o.hd[a] + u * Math.atan2(Math.sin(o.hd[b] - o.hd[a]), Math.cos(o.hd[b] - o.hd[a]));
     }
     return { x, y };
   }
-  trail(t, span) {                       // points of the path in [t - span, t]
+  trail(t, span) {                       // points of the drawn path in [t - span, t]
     const out = [];
     const i0 = Math.max(0, lowerIndex(this.t, t - span)), i1 = lowerIndex(this.t, t);
-    for (let i = i0; i <= i1 && i >= 0; i++) out.push(P(this.x[i], this.y[i], 0.04));
+    if (!this.off) for (let i = i0; i <= i1 && i >= 0; i++) out.push(P(this.x[i], this.y[i], 0.04));
+    else {                               // the logged corners and the grid of the offsets, in time order
+      const ts = [];
+      for (let i = i0; i <= i1 && i >= 0; i++) ts.push(this.t[i]);
+      for (let g = Math.max(0, Math.ceil((t - span) / DT)); g * DT < t; g++) ts.push(g * DT);
+      ts.sort((a, b) => a - b);
+      for (const s of ts) { const p = this.at(s); out.push(P(p.x, p.y, 0.04)); }
+    }
     const now = this.at(t);
     if (now) out.push(P(now.x, now.y, 0.04));
     return out;
   }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Where the robots are drawn (2026-12-09). The logs give each robot's pose at the vertices it reaches, so robots of one
+// run that pass each other on an edge, wait at the same vertex or idle at the depot would be drawn on one line or one
+// spot. In the drawing, a robot that travels with another robot of its run in the same direction follows it one body
+// behind, one that comes to where another waits waits one body behind it, and one about to run into another otherwise
+// moves to its own left (to its right if a wall, a shut panel or a third robot is there), by half a body when the other
+// also moves aside and by a body otherwise, and back after passing. The highlighted robots do the same; robots may
+// overlap at the depot, where they start and wait for requests, and the two runs are not kept apart from each other.
+// The result is an offset from the logged position on a grid of DT.
+const DT = 0.25;                         // s
+const BODY = 0.9;                        // m between the centres of two robots that touch (radius 0.45)
+const TOUCH = 0.95;                      // m: centres closer than this are about to overlap
+const GAP = 1.0;                         // m between the centres of two robots side by side
+const SLOPE = 0.45;                      // m sideways per m travelled when moving aside (1.5 times this at the steepest)
+const DEPOT_R = 1.5;                     // m: meetings closer than this to the depot are left as logged
+const S_MIN = 0.4;                       // a robot falling behind another slows down to no less than this of its speed
+const S_MAX = 1.5;                       // and catches up again at no more than this of its speed
+const LAG = 2.5;                         // m along its path at most that it falls behind (else it moves aside instead)
+const smooth = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
+
+// distance to the nearest wall and along a ray to the first wall, both up to R, from 2 m cells that list the walls
+// within R of them; the panels of doors and obstacle zones count as walls while they are shut at the time t given
+function wallIndex(walls, gates = []) {
+  const C = 2, R = 3, cells = new Map(), key = (a, b) => a * 65536 + b;
+  const segs = walls.concat(gates.map((g) => {
+    const c = Math.cos(g.yaw) * g.w / 2, sn = Math.sin(g.yaw) * g.w / 2;
+    return [g.x - c, g.y - sn, g.x + c, g.y + sn];
+  }));
+  const W = Float64Array.from(segs.flat()), nw = walls.length;
+  const shutAt = gates.map((g) => { const st = g.shut.map((q) => q[0]); return (t) => { const i = lowerIndex(st, t); return i >= 0 && t < g.shut[i][1]; }; });
+  segs.forEach((w, i) => {
+    for (let a = Math.floor((Math.min(w[0], w[2]) - R) / C); a <= Math.floor((Math.max(w[0], w[2]) + R) / C); a++)
+      for (let b = Math.floor((Math.min(w[1], w[3]) - R) / C); b <= Math.floor((Math.max(w[1], w[3]) + R) / C); b++) {
+        const k = key(a, b);
+        if (!cells.has(k)) cells.set(k, []);
+        cells.get(k).push(i);
+      }
+  });
+  for (const [k, v] of cells) cells.set(k, Int32Array.from(v));
+  const none = new Int32Array(0), near = (x, y) => cells.get(key(Math.floor(x / C), Math.floor(y / C))) || none;
+  const counts = (i, t) => i < nw || (t !== undefined && shutAt[i - nw](t));
+  const dist = (x, y, t) => {
+    let d2 = R * R;
+    for (const i of near(x, y)) {
+      if (!counts(i, t)) continue;
+      const o = 4 * i, ax = W[o], ay = W[o + 1], ex = W[o + 2] - ax, ey = W[o + 3] - ay, L2 = ex * ex + ey * ey;
+      const u = L2 ? Math.min(1, Math.max(0, ((x - ax) * ex + (y - ay) * ey) / L2)) : 0, dx = x - ax - u * ex, dy = y - ay - u * ey;
+      if (dx * dx + dy * dy < d2) d2 = dx * dx + dy * dy;
+    }
+    return Math.sqrt(d2);
+  };
+  const ray = (x, y, ux, uy, t) => {     // along (ux, uy)
+    let d = R;
+    for (const i of near(x, y)) {
+      if (!counts(i, t)) continue;
+      const o = 4 * i, ax = W[o], ay = W[o + 1], ex = W[o + 2] - ax, ey = W[o + 3] - ay, den = ux * ey - uy * ex;
+      if (den > -1e-12 && den < 1e-12) continue;
+      const tt = ((ax - x) * ey - (ay - y) * ex) / den, v = ((ax - x) * uy - (ay - y) * ux) / den;
+      if (tt > 0 && tt < d && v >= 0 && v <= 1) d = tt;
+    }
+    return d;
+  };
+  return { dist, ray };
+}
+function sampleTrack(kf, N) {            // logged positions at t = i DT
+  const x = new Float32Array(N), y = new Float32Array(N), n = kf.length;
+  for (let i = 0, j = 0; i < N; i++) {
+    const t = i * DT;
+    while (j + 1 < n && kf[j + 1][0] <= t) j++;
+    const a = kf[j], b = kf[Math.min(j + 1, n - 1)];
+    const u = t <= a[0] || b === a ? 0 : Math.min(1, (t - a[0]) / Math.max(1e-6, b[0] - a[0]));
+    x[i] = a[1] + u * (b[1] - a[1]); y[i] = a[2] + u * (b[2] - a[2]);
+  }
+  return { x, y };
+}
+function arcOf(x, y) {                   // distance travelled up to each sample (steps under 2 mm, drift, not counted)
+  const a = new Float64Array(x.length);
+  for (let i = 0; i + 1 < x.length; i++) {
+    const dx = x[i + 1] - x[i], dy = y[i + 1] - y[i], d = Math.sqrt(dx * dx + dy * dy);
+    a[i + 1] = a[i] + (d > 0.002 ? d : 0);
+  }
+  return a;
+}
+// direction of the next 0.15 m of a path within 4 s at each sample, (0, 0) when standing
+function headings(x, y, a) {
+  const N = x.length, hx = new Float32Array(N), hy = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    if (a[Math.min(N - 1, i + 15)] - a[i] < 0.15) continue;
+    for (let j = i + 1; j < Math.min(N, i + 16); j++) {
+      const dx = x[j] - x[i], dy = y[j] - y[i], d2 = dx * dx + dy * dy;
+      if (d2 > 0.0225) { const d = Math.sqrt(d2); hx[i] = dx / d; hy[i] = dy / d; break; }
+    }
+  }
+  return [hx, hy];
+}
+// following: two robots of the run close together (away from the depot V) that move the same way for most of the time
+// they are close, or one of which comes to where the other stands and waits there too; the one behind (if level, the
+// higher-numbered, or the one not highlighted), or the one coming, is drawn where it was earlier on its own path, at
+// least GAP from where the other is drawn, if that is no more than LAG back (a robot the other stands in the way of, for
+// instance, passes it as below instead). It slows down beforehand (to no less than S_MIN of its speed) and catches up
+// afterwards (at no more than S_MAX of its speed, or at once over a stop). Returns the drawn positions and which robots
+// were held back.
+function follow(bx, by, focus, V, N) {
+  const n = bx.length, arc = [], hx = [], hy = [];
+  for (let k = 0; k < n; k++) { const a = arcOf(bx[k], by[k]), [cx, cy] = headings(bx[k], by[k], a); arc.push(a); hx.push(cx); hy.push(cy); }
+  const goes = (q, i) => hx[q][i] !== 0 || hy[q][i] !== 0;
+  const rel = Array.from({ length: n }, () => []);        // per robot held back: [the one ahead, from, to]
+  const T2 = TOUCH * TOUCH, R2 = DEPOT_R * DEPOT_R;
+  for (let k = 0; k < n; k++)
+    for (let j = k + 1; j < n; j++) {
+      const xk = bx[k], yk = by[k], xj = bx[j], yj = by[j];
+      const close = (i) => {
+        const dx = xj[i] - xk[i], dy = yj[i] - yk[i], mx = (xk[i] + xj[i]) / 2 - V[0], my = (yk[i] + yj[i]) / 2 - V[1];
+        return dx * dx + dy * dy < T2 && mx * mx + my * my >= R2;
+      };
+      for (let i = 0; i < N; i++) {
+        if (Math.abs(xj[i] - xk[i]) > TOUCH || !close(i)) continue;
+        let e = i;
+        for (;;) {                                       // one meeting through gaps of up to 1 s
+          while (e + 1 < N && close(e + 1)) e++;
+          let f = e + 1;
+          while (f < N && f <= e + 4 && !close(f)) f++;
+          if (f < N && f <= e + 4) e = f; else break;
+        }
+        const cuts = [i];                                // apart where one of them turns back (within 2 s)
+        for (let q = i + 8; q <= e; q++)
+          if ([k, j].some((o) => goes(o, q) && goes(o, q - 8) && hx[o][q] * hx[o][q - 8] + hy[o][q] * hy[o][q - 8] < -0.35)
+            && q - cuts[cuts.length - 1] >= 8) cuts.push(q);
+        cuts.push(e + 1);
+        for (let c = 0; c + 1 < cuts.length; c++) {
+          const a0 = cuts[c], a1 = cuts[c + 1] - 1;
+          let same = 0, first = -1;                      // both moving, headings within about 45 degrees
+          for (let q = a0; q <= a1; q++)
+            if (goes(k, q) && goes(j, q) && hx[k][q] * hx[j][q] + hy[k][q] * hy[j][q] > 0.7) { same++; if (first < 0) first = q; }
+          if (first >= 0 && same >= 0.6 * (a1 - a0 + 1)) {
+            const ux = hx[k][first] + hx[j][first], uy = hy[k][first] + hy[j][first];
+            const ahead = (xk[first] - xj[first]) * ux + (yk[first] - yj[first]) * uy;      // > 0: k is ahead
+            const lead = ahead > 0.1 ? k : ahead < -0.1 ? j : j === focus ? j : k, back = lead === k ? j : k;
+            rel[back].push([lead, a0, a1]);
+          } else if (goes(k, a0) !== goes(j, a0)) {      // one comes to where the other stands and waits there too: it
+            const back = goes(k, a0) ? k : j;            // waits behind it
+            let still = 0;
+            for (let q = a0; q <= a1; q++) if (!goes(back, q)) still++;
+            if (still >= 8) rel[back].push([back === k ? j : k, a0, a1]);
+          }
+        }
+        i = e;
+      }
+    }
+  const qx = bx.map((x) => x.slice()), qy = by.map((y) => y.slice()), held = new Uint8Array(n);
+  let fresh = new Set(rel.keys());                       // robots with relations not yet worked out
+  for (let round = 0; round < 4; round++) {              // a few rounds: one robot behind another behind a third, and
+    const next = new Set();                              // the other way round where the first way cannot be
+    for (let b = 0; b < n; b++) {
+      if (!rel[b].length || !(fresh.has(b) || rel[b].some(([a]) => held[a]))) continue;
+      const x = bx[b], y = by[b], A = arc[b], U = new Float64Array(N);
+      for (let i = 0; i < N; i++) U[i] = i * DT;
+      for (const r of rel[b]) {                          // the latest own position at least GAP from the one ahead
+        const [a, i0, i1] = r, lo = Math.max(0, i0 - 8), hi = Math.min(N - 1, i1 + 8), need = new Float64Array(hi - lo + 1);
+        let ok = true;
+        for (let i = lo; i <= hi && ok; i++) {
+          let m = i;
+          while (m > 0 && A[i] - A[m] <= LAG && Math.hypot(x[m] - qx[a][i], y[m] - qy[a][i]) < GAP) {
+            const s = A[m];
+            while (m > 0 && A[m] === s) m--;             // back over a stop at once
+          }
+          if (A[i] - A[m] > LAG) ok = false;             // too far back: this one moves aside instead
+          need[i - lo] = m * DT;
+        }
+        if (ok) for (let i = lo; i <= hi; i++) U[i] = Math.min(U[i], need[i - lo]);
+        else if (!r[3] && a !== focus) { r[3] = 1; rel[a].push([b, i0, i1, 1]); next.add(a); }   // the other one behind
+      }
+      for (let i = N - 2; i >= 0; i--) U[i] = Math.min(U[i], U[i + 1] - S_MIN * DT);
+      const Aat = (tau) => { const g = Math.min(N - 2, Math.floor(tau / DT)), u = tau / DT - g; return A[g] + u * (A[g + 1] - A[g]); };
+      let tau = 0, behind = false;
+      for (let i = 0; i < N; i++) {
+        let hi = Math.max(tau, Math.min(U[i], i * DT));  // it cannot go back: it waits
+        if (i && tau < (i - 1) * DT - 1e-9) {            // catching up: past the end of a stop it stands in, S_MAX DT
+          const end = Math.max(tau, Math.max(0, lowerIndex(A, Aat(tau))) * DT);
+          hi = Math.min(hi, end + S_MAX * DT);
+        }
+        const g0 = lowerIndex(A, A[i] - LAG - 1e-9);    // no more than LAG behind its logged position
+        if (g0 >= 0 && A[g0 + 1] > A[g0]) hi = Math.max(hi, (g0 + (A[i] - LAG - A[g0]) / (A[g0 + 1] - A[g0])) * DT);
+        tau = Math.min(hi, i * DT);
+        if (tau < i * DT - 1e-6) behind = true;
+        const g = Math.min(N - 2, Math.floor(tau / DT)), u = tau / DT - g;
+        qx[b][i] = x[g] + u * (x[g + 1] - x[g]); qy[b][i] = y[g] + u * (y[g + 1] - y[g]);
+      }
+      if (behind) held[b] = 1;
+    }
+    fresh = next;
+  }
+  return { qx, qy, held };
+}
+// moving aside: for each meeting of two robots of the run that would overlap (away from the depot V), the robot that
+// comes toward the other (or both) moves to its left far enough to pass (to its right where that side is taken), over
+// the distance it travels in the meeting, ramping in before and out after it but not into a stop of 4 s or more outside
+// its meetings; a robot standing in the way stays; offsets (ox, oy) per robot, or null
+function passing(qx, qy, V, W, N) {
+  const n = qx.length, arc = [], hx = [], hy = [];
+  for (let k = 0; k < n; k++) { const a = arcOf(qx[k], qy[k]), [cx, cy] = headings(qx[k], qy[k], a); arc.push(a); hx.push(cx); hy.push(cy); }
+  const goes = (q, i) => hx[q][i] !== 0 || hy[q][i] !== 0;
+  const dirAt = (q, r) => {                               // the way robot q faces at sample r: last, else next direction
+    for (let i = r; i >= 0; i--) if (goes(q, i)) return [hx[q][i], hy[q][i]];
+    for (let i = r; i < N; i++) if (goes(q, i)) return [hx[q][i], hy[q][i]];
+    return [1, 0];
+  };
+  const dem = Array.from({ length: n }, () => []);
+  const MAXA = 1.6;
+  const offAt = (o, i) => {                              // robot o's offset at sample i from its demands so far
+    const s = arc[o][i];
+    let sx = 0, sy = 0, mg = 0;
+    for (const d of dem[o]) {
+      const ramp = Math.abs(d.A) / SLOPE, dist = s < d.lo ? d.lo - s : s > d.hi ? s - d.hi : 0;
+      if (dist >= ramp) continue;
+      const w = Math.abs(d.A) * smooth(1 - dist / ramp);
+      sx += w * d.nx; sy += w * d.ny; mg = Math.max(mg, w);
+    }
+    const L = Math.hypot(sx, sy);
+    return L > mg ? [sx * mg / L, sy * mg / L] : [sx, sy];
+  };
+  // k and j closer than TOUCH from sample i0 to i1, closest at im; taken in time order, each against where the others
+  // are drawn by then
+  function meet(k, j, i0, i1, im) {
+    // how they came toward each other: at the last sample before i0 at least 1.5 m apart, up to 3 s back
+    let r = i0;
+    for (let i = i0 - 1; i >= Math.max(0, i0 - 12); i--) {
+      const dx = qx[j][i] - qx[k][i], dy = qy[j][i] - qy[k][i];
+      if (dx * dx + dy * dy >= 2.25) { r = i; break; }
+    }
+    const rx = qx[j][r] - qx[k][r], ry = qy[j][r] - qy[k][r], rd = Math.hypot(rx, ry);
+    const ahead = (q, sx, sy) => rd > 0.05 && hx[q][r] * sx + hy[q][r] * sy > 0.25 * rd;
+    const fk = ahead(k, rx, ry), fj = ahead(j, -rx, -ry), t = im * DT;
+    // the shift of robot q across the way h (left positive) nearest to none, left before right, that keeps GAP from the
+    // robots beside it there (the others where they are drawn by then, except `skip`, and the points in `extra`); if
+    // walls (0.5 m) leave no room for it but do for another such shift, that one (the walls cap the offsets later)
+    const shift = (q, [ux, uy], skip, extra = []) => {
+      const x0 = qx[q][im], y0 = qy[q][im], bad = [];
+      const near = (px, py) => {
+        const lon = ux * (px - x0) + uy * (py - y0), lat = ux * (py - y0) - uy * (px - x0);
+        if (Math.abs(lon) < GAP) bad.push([lat - GAP, lat + GAP]);
+      };
+      for (let o = 0; o < n; o++) {
+        if (o === q || o === skip || Math.abs(qx[o][im] - x0) > 3 || Math.abs(qy[o][im] - y0) > 3) continue;
+        const [ex, ey] = offAt(o, im);
+        near(qx[o][im] + ex, qy[o][im] + ey);
+      }
+      for (const [px, py] of extra) near(px, py);
+      const reach = (sx, sy) => {                        // how far it can move that way
+        let c = Math.min(MAXA, Math.max(0, W.ray(x0, y0, sx, sy, t) - 0.5));
+        const room = Math.min(0.5, W.dist(x0, y0, t)) - 0.01;
+        while (c > 0 && W.dist(x0 + c * sx, y0 + c * sy, t) < room) c = Math.max(0, c - 0.1);
+        return c;
+      };
+      const clear = (c) => Math.abs(c) <= MAXA && bad.every(([lo, hi]) => c <= lo + 1e-6 || c >= hi - 1e-6);
+      const cands = [0, ...bad.flat()].sort((a, b) => Math.abs(a) - Math.abs(b) || b - a);
+      const first = cands.find(clear) ?? 0;
+      if (!first) return 0;
+      const L = reach(-uy, ux), R = -reach(uy, -ux), fits = (c) => c <= L + 1e-6 && c >= R - 1e-6;
+      return fits(first) ? first : cands.find((c) => clear(c) && fits(c)) ?? first;
+    };
+    const push = (q, A, [ux, uy]) => {                   // A across the way (ux, uy), left positive
+      if (Math.abs(A) > 0.02) dem[q].push({ lo: arc[q][i0], hi: arc[q][i1], A, nx: -Math.sign(A) * uy, ny: Math.sign(A) * ux });
+    };
+    const at = (q, A, [ux, uy]) => [qx[q][im] - A * uy, qy[q][im] + A * ux];
+    if (fk && fj) {                                      // toward each other: both move left, as far as the angle needs
+      const c = hx[k][r] * hx[j][r] + hy[k][r] * hy[j][r], A = Math.max(GAP / 2, GAP / 2 / Math.sqrt(Math.max(1e-6, (1 - c) / 2)));
+      const hk = dirAt(k, r), hj = dirAt(j, r), Aj = shift(j, hj, k, [at(k, A, hk)]);
+      push(j, Aj, hj);
+      push(k, shift(k, hk, j, [at(j, Aj, hj)]), hk);
+      return;
+    }
+    const q0 = fk ? k : fj ? j : -1;
+    if (q0 >= 0) { const h = dirAt(q0, r); push(q0, shift(q0, h, -1), h); return; }
+    // nobody comes toward the other: one that moves goes past; if both stand, the higher-numbered stands aside
+    const q = goes(j, r) || !goes(k, r) ? j : k, h = dirAt(q, r);
+    push(q, shift(q, h, -1), h);
+  }
+  const T2 = TOUCH * TOUCH, B2 = BODY * BODY, meetings = [];
+  for (let k = 0; k < n; k++)
+    for (let j = k + 1; j < n; j++) {
+      const xk = qx[k], yk = qy[k], xj = qx[j], yj = qy[j];
+      const d2 = (i) => { const dx = xj[i] - xk[i], dy = yj[i] - yk[i]; return dx * dx + dy * dy; };
+      const close = (i) => {                             // closer than TOUCH, away from the depot
+        const mx = (xk[i] + xj[i]) / 2 - V[0], my = (yk[i] + yj[i]) / 2 - V[1];
+        return d2(i) < T2 && mx * mx + my * my >= DEPOT_R * DEPOT_R;
+      };
+      for (let i = 0; i < N; i++) {
+        const ddx = xj[i] - xk[i];
+        if (ddx > TOUCH || ddx < -TOUCH || !close(i)) continue;
+        let e = i;
+        for (;;) {                                       // one meeting through gaps of up to 1 s
+          while (e + 1 < N && close(e + 1)) e++;
+          let f = e + 1;
+          while (f < N && f <= e + 4 && !close(f)) f++;
+          if (f < N && f <= e + 4) e = f; else break;
+        }
+        let low = Infinity, im = i;
+        for (let q = i; q <= e; q++) if (close(q)) { const v = d2(q); if (v < low) { low = v; im = q; } }
+        if (low < B2) meetings.push([k, j, i, e, im]);    // only where the bodies would overlap
+        i = e;
+      }
+    }
+  meetings.sort((p, q) => p[2] - q[2]).forEach((mt) => meet(...mt));
+
+  // the offsets depend on the distance travelled only, so they are worked out once per run of samples with the same
+  // distance (a stop is one run) and then spread over its samples
+  const ox = new Array(n).fill(null), oy = new Array(n).fill(null);
+  for (let q = 0; q < n; q++) {
+    if (!dem[q].length) continue;
+    const a = arc[q], st = [0];
+    for (let i = 1; i < N; i++) if (a[i] !== a[i - 1]) st.push(i);
+    const m = st.length, at = Float64Array.from(st, (i) => a[i]), sx = new Float32Array(m), sy = new Float32Array(m), mag = new Float32Array(m);
+    const inMeeting = new Uint8Array(m);
+    for (const d of dem[q]) {
+      const A = Math.abs(d.A), ramp = A / SLOPE;
+      for (let r = Math.max(0, lowerIndex(at, d.lo - ramp)); r < m && at[r] <= d.hi + ramp; r++) {
+        if (at[r] >= d.lo && at[r] <= d.hi) inMeeting[r] = 1;
+        const dist = at[r] < d.lo ? d.lo - at[r] : at[r] > d.hi ? at[r] - d.hi : 0, w = A * smooth(1 - dist / ramp);
+        if (!w) continue;
+        sx[r] += w * d.nx; sy[r] += w * d.ny;
+        if (w > mag[r]) mag[r] = w;
+      }
+    }
+    // as far as the largest demand at that moment, 0.5 m from walls and shut panels, and nothing at the depot or in a
+    // stop outside the meetings, shrinking ahead of such places
+    const cap = new Float32Array(m).fill(Infinity);
+    let lastA = -1, lastX = 0, lastY = 0, lastC = 0;      // a wall check holds for 0.2 m in about the same direction
+    for (let r = 0; r < m; r++) {
+      const vx = qx[q][st[r]] - V[0], vy = qy[q][st[r]] - V[1];
+      if (vx * vx + vy * vy < DEPOT_R * DEPOT_R || (!inMeeting[r] && (r + 1 < m ? st[r + 1] : N) - st[r] >= 16)) { cap[r] = 0; continue; }
+      const L = Math.hypot(sx[r], sy[r]), i = st[r];
+      if (L < 1e-4) { sx[r] = sy[r] = 0; continue; }
+      if (L > mag[r]) { sx[r] *= mag[r] / L; sy[r] *= mag[r] / L; }
+      const M = Math.min(L, mag[r]), ux = sx[r] / M, uy = sy[r] / M;
+      if (lastA >= 0 && at[r] - lastA < 0.2 && ux * lastX + uy * lastY > 0.996) { cap[r] = lastC; continue; }
+      const x = qx[q][i], y = qy[q][i], t = i * DT;
+      let c = Math.max(0, W.ray(x, y, ux, uy, t) - 0.5);
+      const need = Math.min(0.5, W.dist(x, y, t)) - 0.01; // the body may pass a wall end the ray misses
+      if (c > 0 && W.dist(x + Math.min(c, M) * ux, y + Math.min(c, M) * uy, t) < need) {
+        let lo = 0, hi = Math.min(c, M);
+        for (let it = 0; it < 6; it++) { const mid = (lo + hi) / 2; if (W.dist(x + mid * ux, y + mid * uy, t) < need) hi = mid; else lo = mid; }
+        c = lo;
+      }
+      cap[r] = lastC = c; lastA = at[r]; lastX = ux; lastY = uy;
+    }
+    for (let r = 1; r < m; r++) cap[r] = Math.min(cap[r], cap[r - 1] + SLOPE * (at[r] - at[r - 1]));
+    for (let r = m - 2; r >= 0; r--) cap[r] = Math.min(cap[r], cap[r + 1] + SLOPE * (at[r + 1] - at[r]));
+    const fx = new Float32Array(N), fy = new Float32Array(N);
+    for (let r = 0; r < m; r++) {
+      const L = Math.hypot(sx[r], sy[r]);
+      if (!L) continue;
+      const f = L > cap[r] ? cap[r] / L : 1, end = r + 1 < m ? st[r + 1] : N;
+      fx.fill(sx[r] * f, st[r], end); fy.fill(sy[r] * f, st[r], end);
+    }
+    ox[q] = fx; oy[q] = fy;
+  }
+  return { ox, oy };
+}
+// offsets {dx, dy, hd} of the drawn positions from the logged ones, per robot of the run (null: none)
+function keepApart(base, focus, V, W, N) {
+  const { qx, qy, held } = follow(base.map((b) => b.x), base.map((b) => b.y), focus, V, N);
+  const { ox, oy } = passing(qx, qy, V, W, N);
+  return base.map((b, k) => {
+    if (!ox[k] && !held[k]) return null;
+    const x = new Float32Array(N), y = new Float32Array(N), dx = new Float32Array(N), dy = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      x[i] = qx[k][i] + (ox[k] ? ox[k][i] : 0); y[i] = qy[k][i] + (oy[k] ? oy[k][i] : 0);
+      dx[i] = x[i] - b.x[i]; dy[i] = y[i] - b.y[i];
+    }
+    // heading: along the drawn path; standing, toward where it moves next (as the logged robots), at the end the last
+    const [hx, hy] = headings(x, y, arcOf(x, y)), hd = new Float32Array(N);
+    let h = NaN;
+    for (let i = N - 1; i >= 0; i--) { if (hx[i] || hy[i]) h = Math.atan2(hy[i], hx[i]); hd[i] = h; }
+    for (let i = 0, last = 0; i < N; i++) if (Number.isNaN(hd[i])) hd[i] = last; else last = hd[i];
+    return { dx, dy, hd };
+  });
+}
+// per run, the offsets of the robots; computed once per building
+function drawnPaths(data) {
+  if (data.drawn) return data.drawn;
+  const N = Math.floor(data.t_end / DT) + 2, W = wallIndex(data.walls, data.gates), focus = data.focus.robot;
+  const V = data.runs.colony.tracks[0][0].slice(1, 3);   // the depot, where every robot starts
+  data.drawn = {};
+  for (const run of RUNS) data.drawn[run] = keepApart(data.runs[run].tracks.map((kf) => sampleTrack(kf, N)), focus, V, W, N);
+  return data.drawn;
+}
+function drawnOrLogged(data) {           // if the offsets fail, the robots are drawn where the logs put them
+  try { return drawnPaths(data); } catch (err) { console.error("drawn paths:", err); return null; }
 }
 
 async function startReplay(el, opts = {}) {
@@ -108,6 +518,7 @@ async function startReplay(el, opts = {}) {
   loading.style.display = "flex";
   const [data] = await Promise.all([loadMap(MAPS[opts.map] ? opts.map : "clinic"), loadThree()]);
   if (opts.isCurrent && !opts.isCurrent()) return null;         // another building was chosen meanwhile
+  const drawn = drawnOrLogged(data);
   if (opts.onReady) opts.onReady();                               // the page stops the replay shown so far
   const viewer = $(".viewer"), canvas = $("canvas.scene");
   if (hasGL === null) { const probe = document.createElement("canvas"); hasGL = !!(probe.getContext("webgl2") || probe.getContext("webgl")); }
@@ -196,21 +607,23 @@ async function startReplay(el, opts = {}) {
     robots[run] = data.runs[run].tracks.map((kf, k) => {
       const focus = k === data.focus.robot;
       const grp = new THREE.Group();
-      const col = new THREE.Color(C[run]);
-      const mat = new THREE.MeshStandardMaterial({ color: focus ? col : col.clone().lerp(new THREE.Color(0xffffff), .55), roughness: .5 });
+      const col = new THREE.Color(C[run]), f = front(run, focus);
+      // robots at the same spot (at the depot, or of the two runs) are drawn one in front, not both in stripes
+      const ahead = f ? { polygonOffset: true, polygonOffsetFactor: -f, polygonOffsetUnits: -f } : {};
+      const mat = new THREE.MeshStandardMaterial({ color: focus ? col : col.clone().lerp(new THREE.Color(0xffffff), .55), roughness: .5, ...ahead });
       const body = new THREE.Mesh(bodyGeo, mat);
       body.position.y = .25;
-      const nose = new THREE.Mesh(noseGeo, new THREE.MeshStandardMaterial({ color: 0xffffff }));
+      const nose = new THREE.Mesh(noseGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, ...ahead }));
       nose.position.set(.28, .52, 0);
       grp.add(body, nose);
       if (focus) {
-        const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: C[run], side: THREE.DoubleSide }));
+        const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: C[run], side: THREE.DoubleSide, ...ahead }));
         ring.rotation.x = -Math.PI / 2;
         ring.position.y = .03;
         grp.add(ring);
       }
       scene.add(grp);
-      return { grp, track: new Track(kf), focus };
+      return { grp, track: new Track(kf, drawn && drawn[run][k]), focus };
     });
     const lab = document.createElement("div");
     lab.className = "label3d " + run;
@@ -460,8 +873,8 @@ function startCanvas3D(el, data, opts = {}) {
   const yards = (data.yards || []).map((poly) => poly.map(([x, y]) => [x, 0, -y]));
   const yardStyle = `#${C.yard.toString(16).padStart(6, "0")}`;
   const edgeLines = data.edges.map((pl) => pl.map(([x, y]) => [x, .02, -y]));
-  const tracks = {};
-  for (const run of RUNS) tracks[run] = data.runs[run].tracks.map((kf) => new Track(kf));
+  const tracks = {}, drawn = drawnOrLogged(data);
+  for (const run of RUNS) tracks[run] = data.runs[run].tracks.map((kf, k) => new Track(kf, drawn && drawn[run][k]));
   const recs = {};
   for (const run of RUNS) {
     recs[run] = new Map();
@@ -685,7 +1098,8 @@ function startCanvas3D(el, data, opts = {}) {
         if (!focus && !shown.others) return;
         const z = toCam([p.x, .25, -p.y])[2];
         if (z < NEAR) return;
-        items.push({ z, draw: () => drawRobot(run, p, focus, tracks[run][r].heading) });
+        // at equal depth the robot in front (as in the WebGL view) is drawn last
+        items.push({ z: z - 1e-3 * front(run, focus), draw: () => drawRobot(run, p, focus, tracks[run][r].heading) });
       });
     }
     const [gx, gy] = data.focus.goal, fz = toCam([gx, 1.1, -gy])[2];
