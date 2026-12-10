@@ -138,6 +138,7 @@ const DEPOT_R = 1.5;                     // m: meetings closer than this to the 
 const S_MIN = 0.4;                       // a robot falling behind another slows down to no less than this of its speed
 const S_MAX = 1.5;                       // and catches up again at no more than this of its speed
 const LAG = 2.5;                         // m along its path at most that it falls behind (else it moves aside instead)
+const KEEP = BODY / 2;                   // m from a gate's panel within which a robot is drawn on it (gateSpans)
 const smooth = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 
 // distance to the nearest wall and along a ray to the first wall, both up to R, from 2 m cells that list the walls
@@ -447,7 +448,6 @@ function passing(qx, qy, V, W, N) {
     // as far as the largest demand at that moment, 0.5 m from walls and shut panels, and nothing at the depot or in a
     // stop outside the meetings, shrinking ahead of such places
     const cap = new Float32Array(m).fill(Infinity);
-    let lastA = -1, lastX = 0, lastY = 0, lastC = 0;      // a wall check holds for 0.2 m in about the same direction
     for (let r = 0; r < m; r++) {
       const vx = qx[q][st[r]] - V[0], vy = qy[q][st[r]] - V[1];
       if (vx * vx + vy * vy < DEPOT_R * DEPOT_R || (!inMeeting[r] && (r + 1 < m ? st[r + 1] : N) - st[r] >= 16)) { cap[r] = 0; continue; }
@@ -455,16 +455,20 @@ function passing(qx, qy, V, W, N) {
       if (L < 1e-4) { sx[r] = sy[r] = 0; continue; }
       if (L > mag[r]) { sx[r] *= mag[r] / L; sy[r] *= mag[r] / L; }
       const M = Math.min(L, mag[r]), ux = sx[r] / M, uy = sy[r] / M;
-      if (lastA >= 0 && at[r] - lastA < 0.2 && ux * lastX + uy * lastY > 0.996) { cap[r] = lastC; continue; }
+      // up to 0.5 m short of the first wall that way, and 0.5 m (or as far as it is, if closer) from every wall on the
+      // way there, checked every 0.1 m: the way may pass a wall end that the ray misses
       const x = qx[q][i], y = qy[q][i], t = i * DT;
-      let c = Math.max(0, W.ray(x, y, ux, uy, t) - 0.5);
-      const need = Math.min(0.5, W.dist(x, y, t)) - 0.01; // the body may pass a wall end the ray misses
-      if (c > 0 && W.dist(x + Math.min(c, M) * ux, y + Math.min(c, M) * uy, t) < need) {
-        let lo = 0, hi = Math.min(c, M);
-        for (let it = 0; it < 6; it++) { const mid = (lo + hi) / 2; if (W.dist(x + mid * ux, y + mid * uy, t) < need) hi = mid; else lo = mid; }
+      const top = Math.max(0, W.ray(x, y, ux, uy, t) - 0.5), need = Math.min(0.5, W.dist(x, y, t)) - 0.01;
+      let c = top;
+      for (let s = 0.1, prev = 0; prev < Math.min(top, M); prev = s, s += 0.1) {
+        const e = Math.min(s, top, M);
+        if (W.dist(x + e * ux, y + e * uy, t) >= need) continue;
+        let lo = prev, hi = e;
+        for (let it = 0; it < 5; it++) { const mid = (lo + hi) / 2; if (W.dist(x + mid * ux, y + mid * uy, t) < need) hi = mid; else lo = mid; }
         c = lo;
+        break;
       }
-      cap[r] = lastC = c; lastA = at[r]; lastX = ux; lastY = uy;
+      cap[r] = c;
     }
     for (let r = 1; r < m; r++) cap[r] = Math.min(cap[r], cap[r - 1] + SLOPE * (at[r] - at[r - 1]));
     for (let r = m - 2; r >= 0; r--) cap[r] = Math.min(cap[r], cap[r + 1] + SLOPE * (at[r + 1] - at[r]));
@@ -479,9 +483,9 @@ function passing(qx, qy, V, W, N) {
   }
   return { ox, oy };
 }
-// offsets {dx, dy, hd} of the drawn positions from the logged ones, per robot of the run (null: none)
-function keepApart(base, focus, V, W, N) {
-  const { qx, qy, held } = follow(base.map((b) => b.x), base.map((b) => b.y), focus, V, N);
+// offsets {dx, dy, hd} of the drawn positions from the logged ones (base), per robot of the run (null: none), from where
+// the robots are drawn along their paths (follow) and their moves aside
+function keepApart(base, { qx, qy, held }, V, W, N) {
   const { ox, oy } = passing(qx, qy, V, W, N);
   return base.map((b, k) => {
     if (!ox[k] && !held[k]) return null;
@@ -498,18 +502,90 @@ function keepApart(base, focus, V, W, N) {
     return { dx, dy, hd };
   });
 }
-// per run, the offsets of the robots; computed once per building
+// When the panels are drawn shut (2026-12-10). The schedule shuts a door or an obstacle zone at once (the robots'
+// knowledge is scored against it), but in the Gazebo runs a closing panel did not land on a robot (sim3d/bridge/
+// blockers.py, closing_waits_for): it waited while a robot was under it or driving into it, and a closing door opened
+// again for a robot that came into it, so that robot went through an open doorway. Drawn on the schedule, it went
+// through the shut panel. A panel is drawn shut from the first moment of its shut span at which no robot (of either run,
+// where it is drawn) is within KEEP of it and none goes through it later in the span. Returns, per gate, the spans
+// [from, to) as drawn.
+function gateSpans(gates, paths, N) {
+  const C = 2, cells = new Map(), key = (a, b) => a * 65536 + b;    // 2 m cells that list the gates within KEEP
+  gates.forEach((g, gi) => {
+    const r = g.w / 2 + KEEP;
+    for (let a = Math.floor((g.x - r) / C); a <= Math.floor((g.x + r) / C); a++)
+      for (let b = Math.floor((g.y - r) / C); b <= Math.floor((g.y + r) / C); b++) {
+        const k = key(a, b);
+        if (!cells.has(k)) cells.set(k, []);
+        cells.get(k).push(gi);
+      }
+  });
+  const visits = gates.map(() => []);    // [from, to, through]: a robot within KEEP (s), and whether it went through
+  for (const { x, y } of paths) {
+    const at = gates.map(() => []);      // the samples in the cells of each gate
+    for (let i = 0; i < N; i++) for (const gi of cells.get(key(Math.floor(x[i] / C), Math.floor(y[i] / C))) || []) at[gi].push(i);
+    at.forEach((idx, gi) => {
+      const g = gates[gi], c = Math.cos(g.yaw), s = Math.sin(g.yaw), h = g.w / 2;
+      let v = null, pi = -2, plon = 0, plat = 0;
+      for (const i of idx) {
+        const px = x[i] - g.x, py = y[i] - g.y, lon = px * c + py * s, lat = py * c - px * s, dl = Math.max(0, Math.abs(lon) - h);
+        // through: from one side to the other since the sample before, within the panel's length
+        const step = pi === i - 1, through = step && (lat >= 0) !== (plat >= 0) && Math.abs(plon + (lon - plon) * plat / (plat - lat)) <= h;
+        if (dl * dl + lat * lat < KEEP * KEEP || through) {
+          if (v && step) { v[1] = (i + 1) * DT; v[2] = v[2] || through; }
+          else { if (v) visits[gi].push(v); v = [(i - 1) * DT, (i + 1) * DT, through]; }
+        } else if (v) { visits[gi].push(v); v = null; }
+        pi = i; plon = lon; plat = lat;
+      }
+      if (v) visits[gi].push(v);
+    });
+  }
+  return gates.map((g, gi) => {
+    const out = [];
+    for (const [s0, s1] of g.shut) {
+      let c = s0;                        // the closing waits for a robot in the way, or one that goes through later
+      for (let moved = true; moved && c < s1;) {
+        moved = false;
+        for (const [a, b, through] of visits[gi]) if (b > c && (a <= c || (through && a < s1))) { c = b; moved = true; }
+      }
+      if (c < s1) out.push([c, s1]);
+    }
+    return out;
+  });
+}
+// per run, the offsets of the robots, and the gates' shut spans as drawn (data.drawnShut); computed once per building.
+// The spans are worked out from where the robots are drawn along their paths, before the moves aside (which keep 0.5 m
+// from the panels then shut), and again with them.
 function drawnPaths(data) {
   if (data.drawn) return data.drawn;
-  const N = Math.floor(data.t_end / DT) + 2, W = wallIndex(data.walls, data.gates), focus = data.focus.robot;
+  const N = Math.floor(data.t_end / DT) + 2, focus = data.focus.robot;
   const V = data.runs.colony.tracks[0][0].slice(1, 3);   // the depot, where every robot starts
-  data.drawn = {};
-  for (const run of RUNS) data.drawn[run] = keepApart(data.runs[run].tracks.map((kf) => sampleTrack(kf, N)), focus, V, W, N);
-  return data.drawn;
+  const base = {}, along = {}, paths = [];
+  for (const run of RUNS) {
+    base[run] = data.runs[run].tracks.map((kf) => sampleTrack(kf, N));
+    along[run] = follow(base[run].map((b) => b.x), base[run].map((b) => b.y), focus, V, N);
+    along[run].qx.forEach((x, k) => paths.push({ x, y: along[run].qy[k] }));
+  }
+  const first = gateSpans(data.gates, paths, N);
+  const W = wallIndex(data.walls, data.gates.map((g, gi) => ({ ...g, shut: first[gi] })));
+  const drawn = {};
+  for (const run of RUNS) {
+    drawn[run] = keepApart(base[run], along[run], V, W, N);
+    drawn[run].forEach((o, k) => { if (o) paths.push({ x: base[run][k].x.map((v, i) => v + o.dx[i]), y: base[run][k].y.map((v, i) => v + o.dy[i]) }); });
+  }
+  data.drawnShut = gateSpans(data.gates, paths, N);
+  data.drawn = drawn;
+  return drawn;
 }
 function drawnOrLogged(data) {           // if the offsets fail, the robots are drawn where the logs put them
   try { return drawnPaths(data); } catch (err) { console.error("drawn paths:", err); return null; }
 }
+// the spans in which the gates' panels are drawn shut (g.shown, from gateSpans; the schedule if the drawn paths failed)
+function shownSpans(data) {
+  const spans = data.drawnShut || data.gates.map((g) => g.shut);
+  data.gates.forEach((g, gi) => { g.shown = spans[gi]; g.starts = g.shown.map((q) => q[0]); });
+}
+const isShut = (g, t) => { const i = lowerIndex(g.starts, t); return i >= 0 && t < g.shown[i][1]; };
 
 async function startReplay(el, opts = {}) {
   const $ = (s) => el.querySelector(s);
@@ -586,6 +662,7 @@ async function startReplay(el, opts = {}) {
   // gates: a panel across the edge, red while shut
   const gateMeshes = [];
   const panelGeo = new THREE.BoxGeometry(1, PANEL_H, 0.08);
+  shownSpans(data);
   for (const g of data.gates) {
     const mat = new THREE.MeshStandardMaterial({ color: C.shut, transparent: true, opacity: .92 });
     const m = new THREE.Mesh(panelGeo, mat);
@@ -593,11 +670,9 @@ async function startReplay(el, opts = {}) {
     m.rotation.y = g.yaw;
     m.scale.x = g.w;
     m.userData.gate = g;
-    g.starts = g.shut.map((s) => s[0]);
     gateMeshes.push(m);
     scene.add(m);
   }
-  const isShut = (g, t) => { const i = lowerIndex(g.starts, t); return i >= 0 && t < g.shut[i][1]; };
 
   // robots
   const robots = {}, labels = {};
@@ -867,13 +942,13 @@ function startCanvas3D(el, data, opts = {}) {
       wallFaces.push(...box(ax + u * (bx - ax), ay + u * (by - ay), len / n + (k === n - 1 || k === 0 ? .06 : 0), .12, WALL_H, ang, rgb(C.wall)));
     }
   }
-  for (const g of data.gates) { g.starts = g.shut.map((q) => q[0]); g.faces = box(g.x, g.y, g.w, .08, PANEL_H, g.yaw, rgb(C.shut)); }
-  const isShut = (g, t) => { const i = lowerIndex(g.starts, t); return i >= 0 && t < g.shut[i][1]; };
+  const tracks = {}, drawn = drawnOrLogged(data);
+  shownSpans(data);
+  for (const g of data.gates) g.faces = box(g.x, g.y, g.w, .08, PANEL_H, g.yaw, rgb(C.shut));
   const floors = data.floors.map((poly) => poly.map(([x, y]) => [x, 0, -y]));
   const yards = (data.yards || []).map((poly) => poly.map(([x, y]) => [x, 0, -y]));
   const yardStyle = `#${C.yard.toString(16).padStart(6, "0")}`;
   const edgeLines = data.edges.map((pl) => pl.map(([x, y]) => [x, .02, -y]));
-  const tracks = {}, drawn = drawnOrLogged(data);
   for (const run of RUNS) tracks[run] = data.runs[run].tracks.map((kf, k) => new Track(kf, drawn && drawn[run][k]));
   const recs = {};
   for (const run of RUNS) {
